@@ -281,7 +281,7 @@ export const BUILDING_DEFS: Record<BuildingType, BuildingDef> = {
     lineOfSight: 8,
     popProvided: 5,
     dropoffTypes: ['food', 'wood', 'gold', 'stone'],
-    firesArrows: { range: 5.8, attackRate: 2.0, pierceDamage: 6 },
+    firesArrows: { range: 6.2, attackRate: 1.7, pierceDamage: 7 },
     trains: ['villager'],
     researches: ['loom', 'wheelbarrow', 'age_feudal', 'age_castle', 'age_imperial'],
     icon: '🏛️',

@@ -3,6 +3,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { AGE_LABELS } from '../engine/data';
 import type { DifficultyId, GameState, MapThemeId, MatchRecord } from '../engine/types';
 import { navigateToHub } from '../utils/hubNavigation';
+import { GameIcon, type GameIconName } from './GameIcon';
 
 interface TitleScreenProps {
   savedGame: GameState | null;
@@ -21,7 +22,7 @@ const DIFFICULTIES: Array<{ id: DifficultyId; label: string; desc: string }> = [
   {
     id: 'easy',
     label: 'Easy',
-    desc: 'Relaxed AI pace & small scouting parties. Great for building up peacefully.',
+    desc: 'Relaxed AI pace, gentler economy & small scouting parties. Great for building up peacefully.',
   },
   {
     id: 'normal',
@@ -35,34 +36,32 @@ const DIFFICULTIES: Array<{ id: DifficultyId; label: string; desc: string }> = [
   },
 ];
 
-const MAP_THEMES: Array<{ id: MapThemeId; label: string; icon: string; desc: string }> = [
+const MAP_THEMES: Array<{ id: MapThemeId; label: string; icon: GameIconName; desc: string }> = [
   {
     id: 'green_valley',
     label: 'Green Valley',
-    icon: '🌲',
+    icon: 'tree',
     desc: 'Lush meadows bisected by a winding river with walkable shallows & hills.',
   },
   {
     id: 'highland_river',
     label: 'Highland River',
-    icon: '⛰️',
+    icon: 'mountain',
     desc: 'Elevated tactical ridges (+25% high-ground bonus) overlooking river crossings.',
   },
   {
     id: 'gold_rush',
     label: 'Gold Rush',
-    icon: '🪙',
+    icon: 'gold',
     desc: 'Abundant gold & stone clustered atop the central contested plateau.',
   },
 ];
 
 function renderStarRow(stars: number) {
   return (
-    <span aria-label={`${stars} of 3 stars`}>
+    <span className="star-row" aria-label={`${stars} of 3 stars`}>
       {[1, 2, 3].map((i) => (
-        <span key={i} style={{ opacity: i <= stars ? 1 : 0.25 }}>
-          ⭐
-        </span>
+        <GameIcon key={i} name={i <= stars ? 'star' : 'star_empty'} size={15} />
       ))}
     </span>
   );
@@ -76,13 +75,13 @@ export function TitleScreen({
   onResumeSavedGame,
   onOpenSettings,
 }: TitleScreenProps) {
-  const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
+  const [difficulty, setDifficulty] = useState<DifficultyId>('easy');
   const [mapTheme, setMapTheme] = useState<MapThemeId>('green_valley');
   const [fastStart, setFastStart] = useState(false);
 
   return (
     <div className="app-shell">
-      <header className="top-bar">
+      <header className="top-bar top-bar-title">
         <div className="top-bar-left">
           <button
             id="btn-hub-title"
@@ -93,7 +92,8 @@ export function TitleScreen({
               navigateToHub();
             }}
           >
-            ← Hub
+            <GameIcon name="hub" size={14} />
+            <span>Hub</span>
           </button>
         </div>
         <div className="top-bar-right">
@@ -107,7 +107,8 @@ export function TitleScreen({
               onOpenSettings();
             }}
           >
-            ⚙️ Settings
+            <GameIcon name="settings" size={15} />
+            <span>Settings</span>
           </button>
         </div>
       </header>
@@ -115,8 +116,10 @@ export function TitleScreen({
       <main className="title-screen">
         <div className="title-card">
           <div className="title-header">
-            <div style={{ fontSize: 32 }} aria-hidden="true">
-              🏰 ⚔️ 🛡️
+            <div className="title-crest-row" aria-hidden="true">
+              <GameIcon name="castle" size={30} />
+              <GameIcon name="sword" size={28} />
+              <GameIcon name="shield" size={28} />
             </div>
             <h1 className="title-h1">Mini Empires</h1>
             <p className="title-sub">
@@ -125,24 +128,15 @@ export function TitleScreen({
           </div>
 
           {savedGame && (
-            <div
-              className="modal-section"
-              style={{
-                marginBottom: 14,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                flexWrap: 'wrap',
-                borderColor: 'var(--gold-400)',
-              }}
-            >
-              <div style={{ fontSize: 13 }}>
-                <strong style={{ color: 'var(--gold-300)' }}>📜 Saved Skirmish Ready:</strong>{' '}
-                {AGE_LABELS[savedGame.players[1].age].name} ·{' '}
-                {savedGame.difficulty.toUpperCase()} ·{' '}
-                {Math.floor(savedGame.elapsedSeconds / 60)}m{' '}
-                {Math.floor(savedGame.elapsedSeconds % 60)}s
+            <div className="modal-section saved-skirmish-banner">
+              <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <GameIcon name="tech_tree" size={15} />
+                <strong style={{ color: 'var(--gold-300)' }}>Saved Skirmish Ready:</strong>
+                <span>
+                  {AGE_LABELS[savedGame.players[1].age].name} · {savedGame.difficulty.toUpperCase()} ·{' '}
+                  {Math.floor(savedGame.elapsedSeconds / 60)}m{' '}
+                  {Math.floor(savedGame.elapsedSeconds % 60)}s
+                </span>
               </div>
               <button
                 id="btn-resume-skirmish"
@@ -153,14 +147,13 @@ export function TitleScreen({
                   onResumeSavedGame();
                 }}
               >
-                ▶️ Resume Skirmish
+                <GameIcon name="play" size={14} />
+                <span>Resume Skirmish</span>
               </button>
             </div>
           )}
 
-          <div style={{ marginBottom: 6, fontSize: 13, fontWeight: 700, color: 'var(--gold-300)' }}>
-            1. Choose AI Opponent Difficulty
-          </div>
+          <div className="setup-section-label">1. Choose AI Opponent Difficulty</div>
           <div className="setup-grid">
             {DIFFICULTIES.map((d) => (
               <button
@@ -182,9 +175,7 @@ export function TitleScreen({
             ))}
           </div>
 
-          <div style={{ marginBottom: 6, fontSize: 13, fontWeight: 700, color: 'var(--gold-300)' }}>
-            2. Choose Map Realm
-          </div>
+          <div className="setup-section-label">2. Choose Map Realm</div>
           <div className="setup-grid">
             {MAP_THEMES.map((m) => (
               <button
@@ -198,8 +189,9 @@ export function TitleScreen({
                 }}
               >
                 <div className="option-tile-title">
-                  <span>
-                    {m.icon} {m.label}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <GameIcon name={m.icon} size={16} />
+                    <span>{m.label}</span>
                   </span>
                 </div>
                 <div className="option-tile-desc">{m.desc}</div>
@@ -207,47 +199,42 @@ export function TitleScreen({
             ))}
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-              marginTop: 8,
-            }}
-          >
+          <div className="title-cta-row">
             <button
               id="btn-toggle-fast-start"
               type="button"
-              className={`aoe-btn ${fastStart ? 'aoe-btn-active' : ''}`}
+              className={`aoe-btn title-action-btn ${fastStart ? 'aoe-btn-active' : ''}`}
               onClick={() => {
                 soundEngine.playUiClick();
                 setFastStart((v) => !v);
               }}
             >
-              {fastStart
-                ? '⚡ Starting Stockpile: Empire Wars (Rich)'
-                : '🏛️ Starting Stockpile: Classic Standard'}
+              <GameIcon name={fastStart ? 'bolt' : 'town_center'} size={15} />
+              <span>
+                {fastStart ? 'Stockpile: Empire Wars (Rich)' : 'Stockpile: Classic Standard'}
+              </span>
             </button>
 
             <button
               id="btn-start-skirmish"
               type="button"
-              className="aoe-btn aoe-btn-gold"
-              style={{ padding: '10px 22px', fontSize: 15 }}
+              className="aoe-btn aoe-btn-gold title-start-btn"
               onClick={() => {
                 soundEngine.playUiClick();
                 onStartNewGame({ difficulty, mapTheme, fastStart });
               }}
             >
-              ⚔️ Start Royal Skirmish
+              <GameIcon name="sword" size={16} />
+              <span>Start Royal Skirmish</span>
             </button>
           </div>
 
           {matchHistory.length > 0 && (
-            <div className="modal-section" style={{ marginTop: 16 }}>
-              <h3>🏆 Recent Match Chronicles</h3>
+            <div className="modal-section" style={{ marginTop: 14 }}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <GameIcon name="trophy" size={15} />
+                <span>Recent Match Chronicles</span>
+              </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5 }}>
                 {matchHistory.slice(0, 3).map((m) => (
                   <div
@@ -255,16 +242,22 @@ export function TitleScreen({
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
+                      alignItems: 'center',
                       gap: 8,
+                      flexWrap: 'wrap',
                       color: 'var(--parchment-200)',
                     }}
                   >
-                    <span>
-                      {m.outcome === 'victory' ? '👑 Victory' : '🛡️ Defeat'} ·{' '}
-                      {m.difficulty.toUpperCase()} · {AGE_LABELS[m.finalAge].name}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <GameIcon name={m.outcome === 'victory' ? 'crown' : 'shield'} size={14} />
+                      <span>
+                        {m.outcome === 'victory' ? 'Victory' : 'Defeat'} ·{' '}
+                        {m.difficulty.toUpperCase()} · {AGE_LABELS[m.finalAge].name}
+                      </span>
                     </span>
-                    <span>
-                      Score {m.score} · {renderStarRow(m.stars)}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span>Score {m.score}</span>
+                      {renderStarRow(m.stars)}
                     </span>
                   </div>
                 ))}

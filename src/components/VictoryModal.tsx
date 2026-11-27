@@ -2,6 +2,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { AGE_LABELS } from '../engine/data';
 import { calculateMatchScoreAndStars } from '../engine/simulation';
 import type { GameState } from '../engine/types';
+import { GameIcon } from './GameIcon';
 
 interface VictoryModalProps {
   state: GameState;
@@ -30,17 +31,16 @@ export function VictoryModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Match Summary">
       <div className="modal-card" id="victory-modal" style={{ maxWidth: 520 }}>
         <div className="modal-header">
-          <h2 className="modal-title">
-            {isVictory ? '👑 Glorious Victory!' : '🛡️ Settlement Fallen'}
+          <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <GameIcon name={isVictory ? 'crown' : 'shield'} size={20} />
+            <span>{isVictory ? 'Glorious Victory!' : 'Settlement Fallen'}</span>
           </h2>
         </div>
 
         <div className="modal-body" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 34, letterSpacing: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
             {[1, 2, 3].map((n) => (
-              <span key={n} style={{ opacity: n <= stars ? 1 : 0.25 }}>
-                ⭐
-              </span>
+              <GameIcon key={n} name={n <= stars ? 'star' : 'star_empty'} size={34} />
             ))}
           </div>
           <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--gold-300)' }}>
@@ -53,16 +53,16 @@ export function VictoryModal({
           </div>
 
           <div className="modal-section" style={{ textAlign: 'left' }}>
-            <h3>📊 Royal Chronicle</h3>
+            <h3>Royal Chronicle</h3>
             <div className="choice-grid-2" style={{ fontSize: 13 }}>
-              <div>🌾 Food Gathered: <strong>{p1.stats.foodGathered}</strong></div>
-              <div>🪵 Wood Gathered: <strong>{p1.stats.woodGathered}</strong></div>
-              <div>🪙 Gold Mined: <strong>{p1.stats.goldGathered}</strong></div>
-              <div>🪨 Stone Quarried: <strong>{p1.stats.stoneGathered}</strong></div>
-              <div>⚔️ Units Trained: <strong>{p1.stats.unitsTrained}</strong></div>
-              <div>🏆 Enemies Defeated: <strong>{p1.stats.enemiesDefeated}</strong></div>
-              <div>🏗️ Buildings Built: <strong>{p1.stats.buildingsBuilt}</strong></div>
-              <div>🔥 Enemy Razed: <strong>{p1.stats.buildingsRazed}</strong></div>
+              <div className="stat-line"><GameIcon name="food" size={14} /> Food: <strong>{p1.stats.foodGathered}</strong></div>
+              <div className="stat-line"><GameIcon name="wood" size={14} /> Wood: <strong>{p1.stats.woodGathered}</strong></div>
+              <div className="stat-line"><GameIcon name="gold" size={14} /> Gold: <strong>{p1.stats.goldGathered}</strong></div>
+              <div className="stat-line"><GameIcon name="stone" size={14} /> Stone: <strong>{p1.stats.stoneGathered}</strong></div>
+              <div className="stat-line"><GameIcon name="sword" size={14} /> Trained: <strong>{p1.stats.unitsTrained}</strong></div>
+              <div className="stat-line"><GameIcon name="trophy" size={14} /> Defeated: <strong>{p1.stats.enemiesDefeated}</strong></div>
+              <div className="stat-line"><GameIcon name="house" size={14} /> Built: <strong>{p1.stats.buildingsBuilt}</strong></div>
+              <div className="stat-line"><GameIcon name="flame" size={14} /> Razed: <strong>{p1.stats.buildingsRazed}</strong></div>
             </div>
           </div>
 
@@ -76,7 +76,8 @@ export function VictoryModal({
                 onPlayAgain();
               }}
             >
-              ⚔️ New Skirmish
+              <GameIcon name="sword" size={15} />
+              <span>New Skirmish</span>
             </button>
             <button
               id="btn-victory-continue"
@@ -87,7 +88,8 @@ export function VictoryModal({
                 onContinueSandbox();
               }}
             >
-              🗺️ Keep Exploring Map
+              <GameIcon name="map" size={15} />
+              <span>Keep Exploring</span>
             </button>
             <button
               id="btn-victory-menu"
@@ -98,7 +100,8 @@ export function VictoryModal({
                 onMainMenu();
               }}
             >
-              🏠 Main Menu
+              <GameIcon name="home" size={15} />
+              <span>Main Menu</span>
             </button>
           </div>
         </div>

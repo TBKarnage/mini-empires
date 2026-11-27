@@ -67,14 +67,17 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: 6px;
-  padding: 7px 12px;
+  min-height: 34px;
+  padding: 6px 12px;
   border-radius: 6px;
   border: 1.5px solid var(--stone-600);
   background: linear-gradient(180deg, #3b2d1f 0%, #241b12 100%);
   color: var(--parchment-100);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 2px 4px rgba(0, 0, 0, 0.45);
   transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
@@ -92,7 +95,7 @@ textarea {
 }
 
 .aoe-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.56;
   cursor: not-allowed;
 }
 
@@ -135,13 +138,27 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
+  padding: calc(5px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
     5px calc(10px + env(safe-area-inset-left, 0px));
   background: linear-gradient(180deg, #2b2117 0%, #19130d 100%);
   border-bottom: 2px solid var(--gold-500);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
   z-index: 20;
-  min-height: 44px;
+  min-height: 46px;
+}
+
+.top-bar-ingame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'hub resources actions';
+  align-items: center;
+  gap: 8px;
+}
+
+.top-bar-hub {
+  grid-area: hub;
+  display: flex;
+  align-items: center;
 }
 
 .top-bar-left,
@@ -152,30 +169,40 @@ textarea {
   min-width: 0;
 }
 
+.top-bar-right {
+  grid-area: actions;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.top-bar-icon-btn {
+  min-width: 34px;
+  padding: 5px 9px;
+}
+
 .resource-strip {
+  grid-area: resources;
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.resource-strip::-webkit-scrollbar {
-  display: none;
+  min-width: 0;
 }
 
 .res-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: 5px;
-  background: rgba(12, 9, 6, 0.72);
+  background: rgba(12, 9, 6, 0.78);
   border: 1px solid var(--stone-700);
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--parchment-100);
+  white-space: nowrap;
 }
 
 .res-pill-warn {
@@ -186,7 +213,9 @@ textarea {
 .age-crest {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
+  min-height: 34px;
   padding: 4px 10px;
   border-radius: 5px;
   background: linear-gradient(180deg, #43321d 0%, #291e11 100%);
@@ -206,8 +235,8 @@ textarea {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: 16px calc(16px + env(safe-area-inset-right, 0px))
-    calc(20px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  padding: 14px calc(14px + env(safe-area-inset-right, 0px))
+    calc(18px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(ellipse at 50% 15%, rgba(200, 155, 60, 0.16), transparent 60%),
     linear-gradient(180deg, #241b12 0%, #120d09 100%);
@@ -220,20 +249,28 @@ textarea {
   background: linear-gradient(180deg, #2b2117 0%, #1b140e 100%);
   border: 2px solid var(--gold-500);
   border-radius: 12px;
-  padding: 22px 24px;
+  padding: 20px 22px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 236, 190, 0.18);
 }
 
 .title-header {
   text-align: center;
   border-bottom: 1px solid var(--stone-700);
-  padding-bottom: 14px;
-  margin-bottom: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.title-crest-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
 .title-h1 {
   margin: 4px 0;
-  font-size: clamp(26px, 4.5vw, 38px);
+  font-size: clamp(24px, 4.5vw, 36px);
   font-weight: 800;
   letter-spacing: 0.03em;
   color: var(--gold-300);
@@ -242,8 +279,26 @@ textarea {
 
 .title-sub {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--parchment-200);
+  line-height: 1.4;
+}
+
+.saved-skirmish-banner {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-color: var(--gold-400);
+}
+
+.setup-section-label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold-300);
 }
 
 .setup-grid {
@@ -274,23 +329,49 @@ textarea {
 
 .option-tile.selected {
   border-color: var(--gold-400);
-  background: rgba(200, 155, 60, 0.15);
+  background: rgba(200, 155, 60, 0.16);
 }
 
 .option-tile-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   width: 100%;
   font-weight: 700;
   font-size: 14px;
   color: var(--gold-300);
 }
 
+.star-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
 .option-tile-desc {
   font-size: 12px;
   color: var(--parchment-400);
-  line-height: 1.3;
+  line-height: 1.32;
+}
+
+.title-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.title-action-btn {
+  padding: 9px 14px;
+}
+
+.title-start-btn {
+  padding: 10px 22px;
+  font-size: 15px;
 }
 
 /* =========================================================
@@ -320,14 +401,14 @@ textarea {
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 6px;
-  background: rgba(24, 18, 12, 0.92);
+  background: rgba(24, 18, 12, 0.94);
   border: 1.5px solid var(--gold-400);
   color: var(--parchment-100);
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
   pointer-events: none;
-  z-index: 12;
+  z-index: 14;
   max-width: 90%;
   text-align: center;
 }
@@ -337,9 +418,16 @@ textarea {
   left: 8px;
   bottom: 8px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 5px;
   z-index: 11;
+  max-width: calc(100% - 16px);
+}
+
+.touch-tool-btn {
+  padding: 5px 10px;
+  min-height: 34px;
+  font-size: 12px;
 }
 
 .placement-banner {
@@ -351,35 +439,68 @@ textarea {
   gap: 8px;
   padding: 6px 12px;
   border-radius: 7px;
-  background: rgba(20, 35, 22, 0.92);
+  background: rgba(20, 35, 22, 0.94);
   border: 1.5px solid #4ade80;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  z-index: 13;
+  z-index: 15;
+  max-width: calc(100% - 20px);
+}
+
+.mobile-minimap-dock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 12;
+}
+
+.mobile-minimap-card {
+  position: relative;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(18, 13, 9, 0.88);
+  border: 1.5px solid var(--gold-500);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.mobile-minimap-canvas {
+  width: 118px;
+  height: 74px;
+}
+
+.mobile-minimap-hide {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-height: 22px;
+  min-width: 22px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgba(24, 18, 12, 0.88);
 }
 
 /* =========================================================
-   Bottom AoE2 Command Deck
+   Bottom AoE2 Command Deck (Desktop & iPad)
    ========================================================= */
 .bottom-hud {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) auto;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.05fr) auto;
   gap: 8px;
   align-items: stretch;
-  padding: 6px calc(10px + env(safe-area-inset-right, 0px))
-    calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  padding: 7px calc(10px + env(safe-area-inset-right, 0px))
+    calc(7px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
   background: linear-gradient(180deg, #281f15 0%, #17110b 100%);
   border-top: 2px solid var(--gold-500);
-  height: 142px;
+  height: 170px;
   z-index: 20;
 }
 
 .hud-panel {
-  background: rgba(14, 10, 7, 0.68);
+  background: rgba(14, 10, 7, 0.72);
   border: 1px solid var(--stone-700);
   border-radius: 7px;
-  padding: 6px 8px;
+  padding: 7px 8px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -387,25 +508,42 @@ textarea {
   flex-direction: column;
 }
 
+.hud-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.hud-tab-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
 .cmd-grid {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 6px;
   overflow-y: auto;
-  align-content: flex-start;
+  align-content: start;
+  padding-right: 2px;
   padding-bottom: 2px;
 }
 
 .cmd-card-btn {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 2px;
-  min-width: 96px;
-  padding: 5px 8px;
+  gap: 3px;
+  min-height: 46px;
+  width: 100%;
+  padding: 6px 8px;
   border-radius: 6px;
   border: 1.5px solid var(--stone-600);
   background: linear-gradient(180deg, #382a1d 0%, #211810 100%);
@@ -414,29 +552,70 @@ textarea {
   text-align: left;
   font-size: 12px;
   touch-action: manipulation;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .cmd-card-btn:hover:not(:disabled) {
   border-color: var(--gold-400);
+  background: linear-gradient(180deg, #463525 0%, #2a1f15 100%);
 }
 
 .cmd-card-btn:disabled {
-  opacity: 0.42;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .cmd-card-top {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  width: 100%;
   font-weight: 700;
   color: var(--parchment-100);
+  min-width: 0;
+}
+
+.cmd-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cmd-card-cost {
+  display: flex;
+  align-items: center;
+  width: 100%;
   font-size: 11px;
   color: var(--gold-300);
   font-variant-numeric: tabular-nums;
+}
+
+.cmd-card-cost-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.cmd-cost-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cmd-reason-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--parchment-400);
+}
+
+.cmd-empty-note {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--parchment-200);
+  line-height: 1.45;
+  padding: 2px;
 }
 
 .inspector-header {
@@ -448,9 +627,13 @@ textarea {
 }
 
 .inspector-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 700;
   color: var(--gold-300);
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -463,7 +646,8 @@ textarea {
   border: 1px solid var(--stone-700);
   border-radius: 4px;
   overflow: hidden;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
 }
 
 .hp-bar-fill {
@@ -475,34 +659,123 @@ textarea {
 .stat-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
   font-size: 11.5px;
   color: var(--parchment-200);
 }
 
 .stat-chip {
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
   border-radius: 4px;
   background: rgba(45, 34, 22, 0.85);
   border: 1px solid var(--stone-700);
+}
+
+.tech-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+}
+
+.stat-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .minimap-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: rgba(14, 10, 7, 0.68);
+  justify-content: space-between;
+  gap: 5px;
+  background: rgba(14, 10, 7, 0.72);
   border: 1px solid var(--stone-700);
   border-radius: 7px;
-  padding: 4px 6px;
+  padding: 5px 7px;
 }
 
 .minimap-canvas {
   display: block;
   touch-action: none;
   cursor: pointer;
+}
+
+/* =========================================================
+   Mobile Portrait Inspector Strip (inside compact Bottom HUD)
+   ========================================================= */
+.hud-inspector-mobile {
+  flex-shrink: 0;
+  background: rgba(14, 10, 7, 0.82);
+  border: 1px solid var(--stone-700);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.mobile-insp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.mobile-insp-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mobile-insp-main::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-insp-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-300);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-insp-meta {
+  font-size: 11.5px;
+  color: var(--parchment-200);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-insp-hint {
+  font-size: 12px;
+  color: var(--parchment-200);
+  line-height: 1.25;
+}
+
+.mobile-insp-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mobile-mini-chip {
+  min-height: 26px;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  gap: 4px;
 }
 
 /* =========================================================
@@ -536,6 +809,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--stone-700);
   background: rgba(15, 11, 8, 0.55);
@@ -543,9 +817,10 @@ textarea {
 
 .modal-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--gold-300);
+  min-width: 0;
 }
 
 .modal-body {
@@ -600,46 +875,159 @@ textarea {
 }
 
 /* =========================================================
-   Responsive Phone Adaptation (< 740px)
+   Tablet Portrait & Narrow Desktop (< 1020px, incl. iPad 768px)
+   Moves Resources onto their own full-width row so ZERO buttons clip!
    ========================================================= */
-@media (max-width: 740px) {
-  .setup-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 1019px) {
+  .top-bar-ingame {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'hub actions'
+      'resources resources';
+    row-gap: 5px;
+    column-gap: 6px;
+    padding-top: calc(5px + env(safe-area-inset-top, 0px));
+    padding-bottom: 5px;
   }
 
-  .top-bar {
-    flex-wrap: wrap;
-    gap: 4px;
-    padding-top: calc(4px + env(safe-area-inset-top, 0px));
-    padding-bottom: 4px;
+  .resource-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
   }
 
   .res-pill {
-    padding: 2px 6px;
+    padding: 3px 4px;
     font-size: 12px;
+    gap: 4px;
+  }
+
+  .bottom-hud {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    height: 176px;
+  }
+}
+
+/* =========================================================
+   Responsive Phone Portrait Adaptation (<= 740px)
+   Full-width Command Deck + Live Mobile Inspector + Floating Minimap
+   ========================================================= */
+@media (max-width: 740px) {
+  .title-screen {
+    padding: 10px calc(10px + env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  }
+
+  .title-card {
+    padding: 14px 14px;
+  }
+
+  .setup-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .title-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .title-action-btn,
+  .title-start-btn {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .top-bar-hub-btn {
+    padding: 4px 8px;
+    font-size: 12px;
+    min-height: 32px;
+  }
+
+  .top-bar-right {
+    gap: 4px;
+  }
+
+  .top-bar-icon-btn {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+
+  .age-crest {
+    min-height: 32px;
+    padding: 3px 7px;
+    gap: 4px;
   }
 
   .age-crest .age-full-label {
     display: none;
   }
 
-  .bottom-hud {
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: 132px;
-    gap: 6px;
+  .res-pill {
+    font-size: 11.5px;
+    padding: 3px 3px;
+    gap: 3px;
   }
 
-  .minimap-canvas {
-    width: 112px;
-    height: 72px;
+  .bottom-hud.bottom-hud-compact {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 174px;
+    max-height: 214px;
+    gap: 5px;
+    padding: 6px calc(8px + env(safe-area-inset-right, 0px))
+      calc(6px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
   }
 
-  .hud-inspector-desktop {
-    display: none;
+  .bottom-hud.bottom-hud-compact .hud-cmd-panel {
+    flex: 1;
+    padding: 6px;
   }
 
-  .cmd-card-btn {
-    min-width: 84px;
-    padding: 4px 6px;
+  .bottom-hud.bottom-hud-compact .hud-tab-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+
+  .bottom-hud.bottom-hud-compact .hud-tab-btn {
+    padding: 4px 7px;
+    font-size: 11.5px;
+    min-height: 30px;
+  }
+
+  .bottom-hud.bottom-hud-compact .cmd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .bottom-hud.bottom-hud-compact .cmd-card-btn {
+    min-height: 44px;
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+
+  .touch-toolbar {
+    left: 6px;
+    bottom: 6px;
+    gap: 4px;
+  }
+
+  .touch-tool-btn {
+    padding: 5px 8px;
+    min-height: 32px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 520px) {
+  .modal-card .choice-grid-2 {
+    grid-template-columns: 1fr;
   }
 }

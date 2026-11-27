@@ -121,4 +121,36 @@ describe('Mini Empires RTS Engine', () => {
     expect(upgSpear.attacks.cavalry).toBe(22);
     expect(upgSpear.attacks.melee).toBe(5);
   });
+
+  it('keeps Easy AI relaxed with a grace period and small military cap', () => {
+    const state = createNewGameState({
+      seed: 123,
+      difficulty: 'easy',
+      mapTheme: 'green_valley',
+      fastStart: false,
+    });
+
+    // Easy AI starts with 1 fewer villager and leaner stockpile
+    expect(state.units.filter((u) => u.owner === 2 && u.type === 'villager').length).toBe(3);
+    expect(state.players[2].resources.food).toBeLessThan(state.players[1].resources.food);
+
+    // Simulate 3 full minutes (180 seconds)
+    for (let i = 0; i < 720; i++) {
+      stepSimulation(state, 0.25, false, []);
+    }
+
+    const aiMilAt3Min = state.units.filter((u) => u.owner === 2 && u.type !== 'villager');
+    expect(state.ai.waveCount).toBe(0);
+    expect(aiMilAt3Min.length).toBeLessThanOrEqual(4);
+    expect(state.players[2].age).toBe('dark');
+
+    // Simulate up to 6 minutes total (360 seconds)
+    for (let i = 0; i < 720; i++) {
+      stepSimulation(state, 0.25, false, []);
+    }
+
+    const aiMilAt6Min = state.units.filter((u) => u.owner === 2 && u.type !== 'villager');
+    expect(aiMilAt6Min.length).toBeLessThanOrEqual(6);
+    expect(state.status).toBe('playing');
+  });
 });

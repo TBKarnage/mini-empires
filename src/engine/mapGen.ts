@@ -22,16 +22,23 @@ function createEmptyPlayer(
   id: PlayerId,
   name: string,
   color: string,
-  fastStart: boolean
+  fastStart: boolean,
+  difficulty: DifficultyId
 ): PlayerState {
+  const isEasyAi = id === 2 && difficulty === 'easy';
+  const resources = isEasyAi
+    ? fastStart
+      ? { food: 480, wood: 480, gold: 240, stone: 200 }
+      : { food: 180, wood: 180, gold: 80, stone: 100 }
+    : fastStart
+      ? { food: 650, wood: 650, gold: 350, stone: 300 }
+      : { food: 250, wood: 250, gold: 120, stone: 200 };
   return {
     id,
     name,
     color,
     age: 'dark',
-    resources: fastStart
-      ? { food: 650, wood: 650, gold: 350, stone: 300 }
-      : { food: 250, wood: 250, gold: 120, stone: 200 },
+    resources,
     researched: [],
     popUsed: 0,
     popCap: 0,
@@ -315,7 +322,8 @@ export function createNewGameState(opts: CreateGameOptions): GameState {
     markFootprint(c.gx - 2, c.gy - 2, 5);
 
     // Starting Villagers + Scout Cavalry
-    const vilCount = fastStart ? 6 : 4;
+    const baseVilCount = fastStart ? 6 : 4;
+    const vilCount = owner === 2 && opts.difficulty === 'easy' ? baseVilCount - 1 : baseVilCount;
     for (let i = 0; i < vilCount; i++) {
       const angle = (i / vilCount) * Math.PI * 2;
       spawnUnit(owner, 'villager', c.gx + 0.5 + Math.cos(angle) * 2.7, c.gy + 0.5 + Math.sin(angle) * 2.7);
@@ -384,12 +392,12 @@ export function createNewGameState(opts: CreateGameOptions): GameState {
     floatingEffects: [],
     clickMarkers: [],
     players: {
-      1: createEmptyPlayer(1, 'Royal Kingdom (You)', '#2563eb', fastStart),
-      2: createEmptyPlayer(2, 'Crimson Empire (AI)', '#dc2626', fastStart),
+      1: createEmptyPlayer(1, 'Royal Kingdom (You)', '#2563eb', fastStart, opts.difficulty),
+      2: createEmptyPlayer(2, 'Crimson Empire (AI)', '#dc2626', fastStart, opts.difficulty),
     },
     ai: {
-      decisionTimer: 2.0,
-      attackTimer: opts.difficulty === 'hard' ? 85 : opts.difficulty === 'normal' ? 115 : 155,
+      decisionTimer: opts.difficulty === 'hard' ? 2.0 : opts.difficulty === 'normal' ? 4.0 : 8.0,
+      attackTimer: opts.difficulty === 'hard' ? 95 : opts.difficulty === 'normal' ? 160 : 275,
       waveCount: 0,
     },
     alertMessage: null,

@@ -10,6 +10,7 @@ import {
   loadFeedbackInbox,
   resetAllProgress,
 } from '../utils/storage';
+import { GameIcon } from './GameIcon';
 
 interface SettingsModalProps {
   settings: AppSettings;
@@ -198,7 +199,10 @@ export function SettingsModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Settings">
       <div className="modal-card" id="settings-modal">
         <div className="modal-header">
-          <h2 className="modal-title">⚙️ Settings &amp; Feedback</h2>
+          <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <GameIcon name="settings" size={19} />
+            <span>Settings &amp; Feedback</span>
+          </h2>
           <button
             id="btn-close-settings"
             type="button"
@@ -208,7 +212,8 @@ export function SettingsModal({
               onClose();
             }}
           >
-            ✕ Close
+            <GameIcon name="close" size={14} />
+            <span>Close</span>
           </button>
         </div>
 
@@ -224,7 +229,8 @@ export function SettingsModal({
                 setActiveTab('general');
               }}
             >
-              🎛️ Controls &amp; Save
+              <GameIcon name="settings" size={14} />
+              <span>Controls &amp; Save</span>
             </button>
             <button
               id="tab-settings-feedback"
@@ -236,7 +242,8 @@ export function SettingsModal({
                 setFeedbackSentMsg(null);
               }}
             >
-              🐞 Bugs &amp; Ideas
+              <GameIcon name="bug" size={14} />
+              <span>Bugs &amp; Ideas</span>
             </button>
             <button
               id="tab-settings-parent"
@@ -247,14 +254,15 @@ export function SettingsModal({
                 setActiveTab('parent');
               }}
             >
-              🔒 Parent Area
+              <GameIcon name="lock" size={14} />
+              <span>Parent Area</span>
             </button>
           </div>
 
           {activeTab === 'general' && (
             <>
               <div className="modal-section">
-                <h3>🔊 Audio &amp; Map Display</h3>
+                <h3>Audio &amp; Map Display</h3>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <button
                     id="btn-toggle-sound"
@@ -265,7 +273,8 @@ export function SettingsModal({
                       onUpdateSettings({ ...settings, soundEnabled: next });
                     }}
                   >
-                    {settings.soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF'}
+                    <GameIcon name={settings.soundEnabled ? 'sound_on' : 'sound_off'} size={15} />
+                    <span>{settings.soundEnabled ? 'Sound: ON' : 'Sound: OFF'}</span>
                   </button>
                   <button
                     id="btn-toggle-music"
@@ -276,7 +285,8 @@ export function SettingsModal({
                       onUpdateSettings({ ...settings, musicEnabled: next });
                     }}
                   >
-                    {settings.musicEnabled ? '🎵 Lute Music: ON' : '🎵 Lute Music: OFF'}
+                    <GameIcon name="music" size={15} />
+                    <span>{settings.musicEnabled ? 'Lute Music: ON' : 'Lute Music: OFF'}</span>
                   </button>
                   <button
                     id="btn-toggle-grid"
@@ -287,14 +297,15 @@ export function SettingsModal({
                       onUpdateSettings({ ...settings, showGrid: !settings.showGrid });
                     }}
                   >
-                    {settings.showGrid ? '🔲 Tile Grid: ON' : '🔲 Tile Grid: OFF'}
+                    <GameIcon name="grid" size={15} />
+                    <span>{settings.showGrid ? 'Tile Grid: ON' : 'Tile Grid: OFF'}</span>
                   </button>
                 </div>
               </div>
 
               {inMatch && (
                 <div className="modal-section">
-                  <h3>🏰 Current Skirmish</h3>
+                  <h3>Current Skirmish</h3>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     {onSaveMatch && (
                       <button
@@ -307,7 +318,8 @@ export function SettingsModal({
                           setBackupStatus('Skirmish saved!');
                         }}
                       >
-                        💾 Save Skirmish Now
+                        <GameIcon name="save" size={15} />
+                        <span>Save Skirmish Now</span>
                       </button>
                     )}
                     {onExitToMenu && (
@@ -320,7 +332,8 @@ export function SettingsModal({
                           onExitToMenu();
                         }}
                       >
-                        🏠 Save &amp; Exit to Main Menu
+                        <GameIcon name="home" size={15} />
+                        <span>Save &amp; Exit to Menu</span>
                       </button>
                     )}
                   </div>

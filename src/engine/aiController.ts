@@ -40,14 +40,16 @@ export function updateAI(state: GameState, dt: number): void {
 
   if (ai.decisionTimer > 0) return;
 
-  // Decision cadence scales with difficulty
-  ai.decisionTimer =
-    state.difficulty === 'hard' ? 1.8 : state.difficulty === 'normal' ? 3.0 : 4.8;
+  const isEasy = state.difficulty === 'easy';
+  const isHard = state.difficulty === 'hard';
 
-  // Subtle economy trickle on Hard, slight restraint on Easy
-  if (state.difficulty === 'hard') {
-    aiPlayer.resources.food += 6;
-    aiPlayer.resources.wood += 6;
+  // Decision cadence scales with difficulty
+  ai.decisionTimer = isHard ? 1.8 : state.difficulty === 'normal' ? 4.2 : 9.5;
+
+  // Subtle economy trickle on Hard
+  if (isHard) {
+    aiPlayer.resources.food += 5;
+    aiPlayer.resources.wood += 5;
     aiPlayer.resources.gold += 3;
   }
 
@@ -61,8 +63,7 @@ export function updateAI(state: GameState, dt: number): void {
       : { gx: 43, gy: 11 };
 
   const villagers = aiUnits.filter((u) => u.type === 'villager');
-  const maxVillagers =
-    state.difficulty === 'hard' ? 22 : state.difficulty === 'normal' ? 16 : 10;
+  const maxVillagers = isHard ? 22 : state.difficulty === 'normal' ? 14 : 7;
 
   // 1. Finish any incomplete AI buildings if no villager is building them
   for (const b of aiBuildings) {
@@ -75,9 +76,11 @@ export function updateAI(state: GameState, dt: number): void {
     }
   }
 
-  // 2. Assign idle villagers to balanced resource gathering (Food, Wood, Gold, Stone)
+  // 2. Assign idle villagers to balanced resource gathering (throttled on Easy for human-like pace)
   const idleVillagers = villagers.filter((v) => v.order === 'idle');
-  for (const v of idleVillagers) {
+  const maxAssignThisTick = isEasy ? 2 : idleVillagers.length;
+  for (let i = 0; i < Math.min(idleVillagers.length, maxAssignThisTick); i++) {
+    const v = idleVillagers[i];
     const counts: Record<ResourceType, number> = { food: 0, wood: 0, gold: 0, stone: 0 };
     for (const other of villagers) {
       if (other.order === 'gather' && other.lastResourceType) {
@@ -146,44 +149,57 @@ export function updateAI(state: GameState, dt: number): void {
   };
 
   // 3. Build Houses ahead of pop cap
+  let builtThisTick = false;
   const pendingHouses = aiBuildings.filter((b) => b.type === 'house' && !b.completed).length;
-  if (aiPlayer.popCap < 95 && aiPlayer.popUsed + 3 >= aiPlayer.popCap && pendingHouses === 0) {
-    tryBuild('house');
+  const popBuffer = isEasy ? 1 : 3;
+  if (aiPlayer.popCap < 95 && aiPlayer.popUsed + popBuffer >= aiPlayer.popCap && pendingHouses === 0) {
+    if (tryBuild('house')) builtThisTick = true;
   }
 
-  // 4. Scripted AoE2 Build Order per Age
-  if (countBuilding('lumber_camp') === 0) tryBuild('lumber_camp');
-  else if (countBuilding('mill') === 0) tryBuild('mill');
-  else if (countBuilding('barracks') === 0) tryBuild('barracks');
-  else if (countBuilding('mining_camp') === 0 && villagers.length >= 6) tryBuild('mining_camp');
-  else if (countBuilding('farm') < Math.min(6, Math.floor(villagers.length / 2.5))) {
-    tryBuild('farm');
-  }
+  // 4. Scripted AoE2 Build Order per Age (relaxed & delayed on Easy)
+  if (!isEasy || !builtThisTick) {
+    if (countBuilding('lumber_camp') === 0) tryBuild('lumber_camp');
+    else if (countBuilding('mill') === 0) tryBuild('mill');
+    else if (countBuilding('barracks') === 0 && (!isEasy || state.elapsedSeconds >= 90)) {
+      tryBuild('barracks');
+    } else if (countBuilding('mining_camp') === 0 && villagers.length >= 6) {
+      tryBuild('mining_camp');
+    } else if (
+      countBuilding('farm') < Math.min(isEasy ? 3 : 6, Math.floor(villagers.length / 2.5))
+    ) {
+      tryBuild('farm');
+    }
 
-  if (aiPlayer.age !== 'dark') {
-    if (countBuilding('archery_range') === 0) tryBuild('archery_range');
-    else if (countBuilding('stable') === 0) tryBuild('stable');
-    else if (countBuilding('blacksmith') === 0) tryBuild('blacksmith');
-    else if (state.difficulty !== 'easy' && countBuilding('watch_tower') < 1) {
-      tryBuild('watch_tower');
+    if (aiPlayer.age !== 'dark') {
+      if (countBuilding('archery_range') === 0 && (!isEasy || state.elapsedSeconds >= 330)) {
+        tryBuild('archery_range');
+      } else if (!isEasy && countBuilding('stable') === 0) {
+        tryBuild('stable');
+      } else if (!isEasy && countBuilding('blacksmith') === 0) {
+        tryBuild('blacksmith');
+      } else if (!isEasy && countBuilding('watch_tower') < 1) {
+        tryBuild('watch_tower');
+      }
+    }
+
+    if (aiPlayer.age === 'castle' || aiPlayer.age === 'imperial') {
+      if (countBuilding('siege_workshop') === 0) tryBuild('siege_workshop');
+      else if (countBuilding('monastery') === 0 && !isEasy) tryBuild('monastery');
+      else if (countBuilding('university') === 0 && isHard) tryBuild('university');
+      else if (countBuilding('castle') === 0 && aiPlayer.resources.stone >= 650) tryBuild('castle');
     }
   }
 
-  if (aiPlayer.age === 'castle' || aiPlayer.age === 'imperial') {
-    if (countBuilding('siege_workshop') === 0) tryBuild('siege_workshop');
-    else if (countBuilding('monastery') === 0 && state.difficulty !== 'easy') tryBuild('monastery');
-    else if (countBuilding('university') === 0 && state.difficulty === 'hard') tryBuild('university');
-    else if (countBuilding('castle') === 0 && aiPlayer.resources.stone >= 650) tryBuild('castle');
-  }
-
   // 5. Town Center Age Advancement & Villager Training
-  if (tc && tc.queue.length < 2) {
+  const tcQueueCap = isEasy ? 1 : 2;
+  if (tc && tc.queue.length < tcQueueCap) {
+    const canEasyFeudal = !isEasy || state.elapsedSeconds >= 260;
     const ageTech: TechId | null =
-      aiPlayer.age === 'dark'
+      aiPlayer.age === 'dark' && canEasyFeudal
         ? 'age_feudal'
-        : aiPlayer.age === 'feudal' && state.difficulty !== 'easy'
+        : aiPlayer.age === 'feudal' && !isEasy
           ? 'age_castle'
-          : aiPlayer.age === 'castle' && state.difficulty === 'hard'
+          : aiPlayer.age === 'castle' && isHard
             ? 'age_imperial'
             : null;
 
@@ -195,7 +211,7 @@ export function updateAI(state: GameState, dt: number): void {
   }
 
   // 6. Research Blacksmith / Military upgrades on Normal & Hard
-  if (state.difficulty !== 'easy') {
+  if (!isEasy) {
     const priorityTechs: TechId[] = [
       'forging',
       'fletching',
@@ -220,43 +236,47 @@ export function updateAI(state: GameState, dt: number): void {
     }
   }
 
-  // 7. Train Counter-Aware Military Army
-  const maxMilitary =
-    state.difficulty === 'hard' ? 32 : state.difficulty === 'normal' ? 18 : 9;
+  // 7. Train Military Army (gentle pace & no counter-picking on Easy)
+  const maxMilitary = isHard ? 30 : state.difficulty === 'normal' ? 14 : 5;
   const militaryUnits = aiUnits.filter((u) => u.type !== 'villager');
+  const canTrainMilitary = !isEasy || state.elapsedSeconds >= 135;
 
-  if (militaryUnits.length < maxMilitary && aiPlayer.popUsed < aiPlayer.popCap) {
-    // Inspect Player 1 composition to pick counters on Normal/Hard
+  if (canTrainMilitary && militaryUnits.length < maxMilitary && aiPlayer.popUsed < aiPlayer.popCap) {
+    // Inspect Player 1 composition to pick counters ONLY on Normal & Hard
     const p1Units = state.units.filter((u) => u.owner === 1 && u.hp > 0);
     const p1Cav = p1Units.filter((u) => u.type === 'scout' || u.type === 'knight').length;
     const p1Archers = p1Units.filter((u) => u.type === 'archer').length;
+    const bldQueueCap = isEasy ? 1 : 2;
 
     for (const b of aiBuildings) {
-      if (!b.completed || b.type === 'town_center' || b.queue.length >= 2) continue;
+      if (!b.completed || b.type === 'town_center' || b.queue.length >= bldQueueCap) continue;
       const trainable = BUILDING_DEFS[b.type].trains;
       if (trainable.length === 0) continue;
 
       let pick: UnitType = trainable[0];
-      if (b.type === 'barracks') {
-        pick = p1Cav >= 3 && aiPlayer.age !== 'dark' ? 'spearman' : 'militia';
-      } else if (b.type === 'archery_range') {
-        pick = p1Archers >= 4 ? 'skirmisher' : 'archer';
-      } else if (b.type === 'stable') {
-        pick = aiPlayer.age === 'castle' || aiPlayer.age === 'imperial' ? 'knight' : 'scout';
-      } else if (b.type === 'castle') {
-        pick = aiPlayer.age === 'imperial' ? 'trebuchet' : 'knight';
+      if (!isEasy) {
+        if (b.type === 'barracks') {
+          pick = p1Cav >= 3 && aiPlayer.age !== 'dark' ? 'spearman' : 'militia';
+        } else if (b.type === 'archery_range') {
+          pick = p1Archers >= 4 ? 'skirmisher' : 'archer';
+        } else if (b.type === 'stable') {
+          pick = aiPlayer.age === 'castle' || aiPlayer.age === 'imperial' ? 'knight' : 'scout';
+        } else if (b.type === 'castle') {
+          pick = aiPlayer.age === 'imperial' ? 'trebuchet' : 'knight';
+        }
       }
-      queueTrainUnit(state, b.id, pick);
+      if (queueTrainUnit(state, b.id, pick) && isEasy) {
+        // On Easy, train at most 1 military unit per decision cycle
+        break;
+      }
     }
   }
 
   // 8. Launch Timed Attack Waves toward Player 1
-  const waveThreshold =
-    state.difficulty === 'hard' ? 7 : state.difficulty === 'normal' ? 5 : 4;
+  const waveThreshold = isHard ? 7 : state.difficulty === 'normal' ? 5 : 3;
   if (ai.attackTimer <= 0 && militaryUnits.length >= waveThreshold) {
     ai.waveCount++;
-    ai.attackTimer =
-      state.difficulty === 'hard' ? 68 : state.difficulty === 'normal' ? 95 : 135;
+    ai.attackTimer = isHard ? 72 : state.difficulty === 'normal' ? 115 : 210;
 
     const p1Targets = state.buildings.filter((b) => b.owner === 1 && b.hp > 0);
     const targetBld =
@@ -265,9 +285,18 @@ export function updateAI(state: GameState, dt: number): void {
       ? { x: targetBld.gx + 1, y: targetBld.gy + 1 }
       : { x: 11, y: 43 };
 
-    const attackers = militaryUnits
+    const readyUnits = militaryUnits
       .filter((u) => u.order === 'idle' || u.order === 'move')
       .map((u) => u.id);
+
+    // Easy sends small scouting parties (2-4 units) & leaves a guard at home; Normal ramps gradually
+    const waveLimit = isEasy
+      ? Math.min(2 + Math.floor(ai.waveCount / 2), 4)
+      : state.difficulty === 'normal'
+        ? Math.min(5 + ai.waveCount, 10)
+        : readyUnits.length;
+
+    const attackers = readyUnits.slice(0, waveLimit);
     if (attackers.length > 0) {
       commandUnitsMove(state, attackers, dest.x, dest.y, true);
     }

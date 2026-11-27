@@ -1,6 +1,6 @@
 export const APP_NAME = 'Mini Empires';
 export const APP_SLUG = 'mini-empires';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 export interface AppSettings {
   soundEnabled: boolean;

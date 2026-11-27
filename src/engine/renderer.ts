@@ -394,28 +394,45 @@ function drawFarm(
   shrouded: boolean
 ): void {
   const { sx, sy } = gridToScreen(b.gx + 1, b.gy + 1, elev, cam, viewportW, viewportH);
-  const hw = HALF_TILE_W * 2 * cam.zoom * 0.94;
-  const hh = HALF_TILE_H * 2 * cam.zoom * 0.94;
+  const z = cam.zoom;
+  const hw = HALF_TILE_W * 2 * z * 0.94;
+  const hh = HALF_TILE_H * 2 * z * 0.94;
 
   ctx.save();
   if (shrouded) ctx.globalAlpha = 0.55;
   drawDiamond(ctx, sx, sy, hw, hh);
-  ctx.fillStyle = b.completed ? '#654827' : '#574128';
+  ctx.fillStyle = b.completed ? '#5b3f20' : '#574128';
   ctx.fill();
-  ctx.strokeStyle = selected ? '#4ade80' : '#432e18';
+  ctx.strokeStyle = selected ? '#4ade80' : '#3e2914';
   ctx.lineWidth = selected ? 2.2 : 1.2;
   ctx.stroke();
 
   if (b.completed) {
-    // Golden crop rows
-    ctx.strokeStyle = '#d4a72c';
-    ctx.lineWidth = Math.max(1.2, 2.1 * cam.zoom);
-    for (let i = -3; i <= 3; i++) {
-      const off = i * 6 * cam.zoom;
+    // Rich plowed furrows + golden wheat rows scaled by remaining food
+    const richness = Math.max(0.2, Math.min(1, b.farmFoodRemaining / 325));
+    const rowCount = richness > 0.5 ? 3 : 2;
+    ctx.strokeStyle = richness > 0.35 ? '#eab308' : '#b8943a';
+    ctx.lineWidth = Math.max(1.4, 2.2 * z);
+    for (let i = -rowCount; i <= rowCount; i++) {
+      // Offset along SW-NE isometric axis so furrows run neatly parallel along NW-SE
+      const offX = i * 5.6 * z;
+      const offY = -i * 2.8 * z;
+      const span = (1 - Math.abs(i) / (rowCount + 1.4)) * 18 * z;
       ctx.beginPath();
-      ctx.moveTo(sx - 18 * cam.zoom + off * 0.6, sy + off * 0.35 - 6 * cam.zoom);
-      ctx.lineTo(sx + 18 * cam.zoom + off * 0.6, sy + off * 0.35 + 6 * cam.zoom);
+      ctx.moveTo(sx + offX - span, sy + offY - span * 0.5);
+      ctx.lineTo(sx + offX + span, sy + offY + span * 0.5);
       ctx.stroke();
+    }
+    // Corner wooden fence posts
+    ctx.fillStyle = '#784e26';
+    const corners = [
+      [sx, sy - hh * 0.88],
+      [sx + hw * 0.88, sy],
+      [sx, sy + hh * 0.88],
+      [sx - hw * 0.88, sy],
+    ];
+    for (const [fx, fy] of corners) {
+      ctx.fillRect(fx - 1.2 * z, fy - 5 * z, 2.4 * z, 5.5 * z);
     }
   }
   ctx.restore();
@@ -553,6 +570,71 @@ function drawResourceNode(
   ctx.restore();
 }
 
+function drawPitchedRoof(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  baseH: number,
+  peakH: number,
+  leftColor: string,
+  rightColor: string
+): void {
+  const peakY = cy - baseH - peakH;
+  // Left slope
+  ctx.fillStyle = leftColor;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx, cy + hh - baseH);
+  ctx.lineTo(cx - hw, cy - baseH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(20, 14, 8, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Right slope
+  ctx.fillStyle = rightColor;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx + hw, cy - baseH);
+  ctx.lineTo(cx, cy + hh - baseH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Back ridge cap so top looks solid
+  ctx.fillStyle = leftColor;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx - hw, cy - baseH);
+  ctx.lineTo(cx, cy - hh - baseH);
+  ctx.lineTo(cx + hw, cy - baseH);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawSmokePuff(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  z: number,
+  timeSec: number,
+  seed: number
+): void {
+  for (let i = 0; i < 3; i++) {
+    const phase = (timeSec * 0.75 + seed + i * 0.33) % 1;
+    const px = x + Math.sin(phase * 4 + i) * 3.5 * z + phase * 4 * z;
+    const py = y - phase * 18 * z;
+    const r = (2.2 + phase * 3.2) * z;
+    ctx.fillStyle = `rgba(214, 211, 209, ${(1 - phase) * 0.55})`;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawBuilding(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -573,10 +655,18 @@ function drawBuilding(
   const hh = HALF_TILE_H * b.size * z * 0.92;
 
   const isPlayer1 = b.owner === 1;
-  const teamRoof = isPlayer1 ? '#1d4ed8' : '#b91c1c';
-  const teamRoofLight = isPlayer1 ? '#3b82f6' : '#ef4444';
+  const teamMain = isPlayer1 ? '#1d4ed8' : '#b91c1c';
+  const teamLight = isPlayer1 ? '#3b82f6' : '#ef4444';
+  const teamDark = isPlayer1 ? '#1e3a8a' : '#7f1d1d';
   const ownerAge = state.players[b.owner].age;
   const isStoneEra = ownerAge === 'castle' || ownerAge === 'imperial';
+
+  const wallL = isStoneEra ? '#cbd5e1' : '#bfa582';
+  const wallR = isStoneEra ? '#8b95a5' : '#8a7052';
+  const stoneL = '#b8c0cc';
+  const stoneR = '#7b8594';
+  const timberL = '#8c5a30';
+  const timberR = '#633e1f';
 
   ctx.save();
   if (shrouded) ctx.globalAlpha = 0.56;
@@ -589,145 +679,579 @@ function drawBuilding(
     ctx.stroke();
   }
 
-  // Base foundation diamond
+  // Base foundation pad (cobble / earth courtyard)
   drawDiamond(ctx, sx, sy, hw, hh);
-  ctx.fillStyle = '#5c4a35';
+  ctx.fillStyle =
+    b.type === 'market' || b.type === 'town_center' || b.type === 'castle' || b.type === 'university'
+      ? '#6e6254'
+      : '#5a4834';
   ctx.fill();
+  ctx.strokeStyle = 'rgba(24, 18, 12, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
   if (!b.completed) {
-    // AoE2 Timber Scaffolding + Rising Masonry
-    const h = (12 + b.buildProgress * 22) * z;
-    drawIsoBox(ctx, sx, sy, hw * 0.85, hh * 0.85, h, '#8c7355', '#6e583f', '#a68b6a');
-    ctx.strokeStyle = '#c89b3c';
+    // Timber scaffolding + rising construction mass
+    const h = (10 + b.buildProgress * 22) * z;
+    drawIsoBox(ctx, sx, sy, hw * 0.82, hh * 0.82, h, '#8c7355', '#6e583f', '#a68b6a', false);
+    ctx.strokeStyle = '#d9a441';
     ctx.lineWidth = Math.max(1, 1.4 * z);
-    ctx.strokeRect(sx - hw * 0.65, sy - h - 4 * z, hw * 1.3, h);
-  } else if (b.type === 'palisade_wall' || b.type === 'stone_wall') {
-    const isStone = b.type === 'stone_wall';
-    const wallH = (isStone ? 22 : 16) * z;
-    drawIsoBox(
-      ctx,
-      sx,
-      sy,
-      hw * 0.88,
-      hh * 0.88,
-      wallH,
-      isStone ? '#94a3b8' : '#78502b',
-      isStone ? '#64748b' : '#5c3b1e',
-      isStone ? '#cbd5e1' : '#9a6b3e'
-    );
+    ctx.beginPath();
+    ctx.moveTo(sx - hw * 0.6, sy);
+    ctx.lineTo(sx - hw * 0.6, sy - h - 5 * z);
+    ctx.moveTo(sx + hw * 0.6, sy);
+    ctx.lineTo(sx + hw * 0.6, sy - h - 5 * z);
+    ctx.moveTo(sx - hw * 0.6, sy - h * 0.5);
+    ctx.lineTo(sx + hw * 0.6, sy - h * 0.5);
+    ctx.stroke();
+  } else if (b.type === 'palisade_wall') {
+    // Row of sharpened timber log stakes + binding rail
+    const stakes = [-0.52, -0.18, 0.18, 0.52];
+    for (const s of stakes) {
+      const px = sx + hw * s;
+      const py = sy + (Math.abs(s) - 0.25) * hh * 0.35;
+      ctx.fillStyle = '#7c4d25';
+      ctx.fillRect(px - 2.6 * z, py - 15 * z, 5.2 * z, 17 * z);
+      ctx.fillStyle = '#c89b62';
+      ctx.beginPath();
+      ctx.moveTo(px - 2.6 * z, py - 15 * z);
+      ctx.lineTo(px, py - 21 * z);
+      ctx.lineTo(px + 2.6 * z, py - 15 * z);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#4f2f15';
+    ctx.lineWidth = Math.max(1.5, 2.3 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx - hw * 0.65, sy - 6 * z);
+    ctx.lineTo(sx + hw * 0.65, sy - 6 * z);
+    ctx.moveTo(sx - hw * 0.65, sy - 11 * z);
+    ctx.lineTo(sx + hw * 0.65, sy - 11 * z);
+    ctx.stroke();
+  } else if (b.type === 'stone_wall') {
+    const wallH = 22 * z;
+    drawIsoBox(ctx, sx, sy, hw * 0.86, hh * 0.86, wallH, '#94a3b8', '#64748b', '#cbd5e1', false);
+    // Crenellation merlons along top edges
+    const merlons = [
+      [-hw * 0.48, -hh * 0.2],
+      [0, -hh * 0.65],
+      [hw * 0.48, -hh * 0.2],
+      [0, hh * 0.38],
+    ];
+    for (const [mx, my] of merlons) {
+      drawIsoBox(ctx, sx + mx, sy + my - wallH, hw * 0.18, hh * 0.18, 5 * z, '#cbd5e1', '#64748b', '#e2e8f0', false);
+    }
   } else if (b.type === 'watch_tower') {
-    drawIsoBox(ctx, sx, sy, hw * 0.72, hh * 0.72, 42 * z, '#94a3b8', '#64748b', teamRoof);
-    drawBanner(ctx, sx, sy - 44 * z, z, teamRoofLight);
+    // Stepped stone base + slender shaft + wider crenellated parapet + arrow slit
+    drawIsoBox(ctx, sx, sy, hw * 0.8, hh * 0.8, 10 * z, stoneL, stoneR, '#cbd5e1', false);
+    drawIsoBox(ctx, sx, sy - 10 * z, hw * 0.56, hh * 0.56, 26 * z, stoneL, stoneR, '#cbd5e1', false);
+    // Arrow slit on front face
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(sx + 3.5 * z, sy - 27 * z, 2 * z, 7.5 * z);
+    // Overhanging wooden/stone battlement top
+    drawIsoBox(ctx, sx, sy - 35 * z, hw * 0.72, hh * 0.72, 9 * z, '#cbd5e1', '#64748b', teamMain, false);
+    drawPitchedRoof(ctx, sx, sy - 35 * z, hw * 0.74, hh * 0.74, 9 * z, 11 * z, teamLight, teamDark);
+    drawBanner(ctx, sx, sy - 54 * z, z, teamLight);
   } else if (b.type === 'castle') {
-    // Grand 3x3 Keep + 4 Corner Turrets
-    drawIsoBox(ctx, sx, sy, hw * 0.84, hh * 0.84, 38 * z, '#9ca3af', '#6b7280', '#d1d5db');
+    // Grand 3x3 Fortress Keep + 4 Corner Turrets + Portcullis + Central Keep
+    drawIsoBox(ctx, sx, sy, hw * 0.86, hh * 0.86, 34 * z, '#9ca3af', '#6b7280', '#cbd5e1', false);
+    // Dark iron portcullis archway on front-right wall
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.moveTo(sx + hw * 0.22, sy + hh * 0.72);
+    ctx.lineTo(sx + hw * 0.22, sy + hh * 0.72 - 17 * z);
+    ctx.lineTo(sx + hw * 0.52, sy + hh * 0.54 - 17 * z);
+    ctx.lineTo(sx + hw * 0.52, sy + hh * 0.54);
+    ctx.closePath();
+    ctx.fill();
+    // 4 Corner Turrets with conical team spires
     const offsets = [
+      [0, -hh * 0.62],
       [-hw * 0.62, 0],
       [hw * 0.62, 0],
-      [0, -hh * 0.62],
       [0, hh * 0.62],
     ];
     for (const [ox, oy] of offsets) {
-      drawIsoBox(
-        ctx,
-        sx + ox,
-        sy + oy,
-        hw * 0.24,
-        hh * 0.24,
-        52 * z,
-        '#cbd5e1',
-        '#64748b',
-        teamRoof
-      );
+      drawIsoBox(ctx, sx + ox, sy + oy, hw * 0.22, hh * 0.22, 48 * z, '#cbd5e1', '#64748b', teamMain, false);
+      drawPitchedRoof(ctx, sx + ox, sy + oy, hw * 0.25, hh * 0.25, 48 * z, 13 * z, teamLight, teamDark);
     }
-    drawIsoBox(ctx, sx, sy - 8 * z, hw * 0.42, hh * 0.42, 56 * z, '#e2e8f0', '#94a3b8', teamRoofLight);
-    drawBanner(ctx, sx, sy - 66 * z, z * 1.25, teamRoofLight);
+    // Tall Central Keep
+    drawIsoBox(ctx, sx, sy - 8 * z, hw * 0.42, hh * 0.42, 54 * z, '#e2e8f0', '#94a3b8', teamMain, false);
+    drawPitchedRoof(ctx, sx, sy - 8 * z, hw * 0.44, hh * 0.44, 54 * z, 15 * z, teamLight, teamDark);
+    drawBanner(ctx, sx, sy - 76 * z, z * 1.3, teamLight);
   } else if (b.type === 'town_center') {
-    // Classic AoE2 Town Center: Courtyard + Pillared Main Hall + Team Peaked Roof
+    // Grand Courtyard Hall + Side Portico + Bell Cupola + Warm Windows
+    // Back-left Main Hall
+    drawIsoBox(ctx, sx - hw * 0.16, sy - hh * 0.16, hw * 0.56, hh * 0.56, 30 * z, wallL, wallR, teamMain, true);
+    drawPitchedRoof(
+      ctx,
+      sx - hw * 0.16,
+      sy - hh * 0.16,
+      hw * 0.6,
+      hh * 0.6,
+      30 * z,
+      16 * z,
+      teamLight,
+      teamDark
+    );
+    // Warm lit windows on main hall
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(sx - hw * 0.42, sy - 16 * z, 4 * z, 5 * z);
+    ctx.fillRect(sx - hw * 0.28, sy - 11 * z, 4 * z, 5 * z);
+    // Bell cupola on roof peak
     drawIsoBox(
       ctx,
-      sx - hw * 0.18,
-      sy - hh * 0.18,
-      hw * 0.58,
-      hh * 0.58,
-      30 * z,
-      isStoneEra ? '#cbd5e1' : '#b89f7d',
-      isStoneEra ? '#64748b' : '#7c6448',
-      teamRoof
+      sx - hw * 0.16,
+      sy - hh * 0.16 - 42 * z,
+      hw * 0.14,
+      hh * 0.14,
+      10 * z,
+      '#e5d6bc',
+      '#a89070',
+      '#eab308',
+      false
     );
-    // Peaked gable roof cap
-    ctx.fillStyle = teamRoofLight;
+    // Courtyard right wing + pillared portico
+    drawIsoBox(ctx, sx + hw * 0.3, sy + hh * 0.22, hw * 0.34, hh * 0.34, 17 * z, timberL, timberR, teamMain, true);
+    drawPitchedRoof(
+      ctx,
+      sx + hw * 0.3,
+      sy + hh * 0.22,
+      hw * 0.36,
+      hh * 0.36,
+      17 * z,
+      9 * z,
+      teamLight,
+      teamDark
+    );
+    drawBanner(ctx, sx - hw * 0.16, sy - 58 * z, z * 1.2, teamLight);
+  } else if (b.type === 'house') {
+    // Cozy Medieval Thatched Cottage (smaller footprint, warm thatch roof, chimney & smoke, warm window)
+    const h = 15 * z;
+    drawIsoBox(ctx, sx, sy + 2 * z, hw * 0.6, hh * 0.6, h, '#d6c2a1', '#9c8360', '#c89b52', true);
+    // Warm straw/terracotta pitched roof (distinct from team-blue military roofs!)
+    drawPitchedRoof(
+      ctx,
+      sx,
+      sy + 2 * z,
+      hw * 0.68,
+      hh * 0.68,
+      h,
+      13 * z,
+      isStoneEra ? '#c2593f' : '#c89a4b',
+      isStoneEra ? '#8c3b28' : '#966d2e'
+    );
+    // Small team-colored front awning trim so ownership is still clear
+    ctx.fillStyle = teamLight;
+    ctx.fillRect(sx - 5 * z, sy - h - 1 * z, 10 * z, 2.6 * z);
+    // Warm glowing cottage window
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(sx - hw * 0.34, sy - 6 * z, 4.2 * z, 4.2 * z);
+    // Little stone chimney with gentle smoke
+    drawIsoBox(ctx, sx - hw * 0.22, sy - h - 7 * z, 3.2 * z, 2.2 * z, 8 * z, '#94a3b8', '#64748b', '#475569', false);
+    drawSmokePuff(ctx, sx - hw * 0.22, sy - h - 16 * z, z * 0.75, timeSec, b.id * 0.3);
+  } else if (b.type === 'mill') {
+    // Tall Tapered Windmill Tower + Conical Cap + Rotating Canvas Sails + Grain Sacks
+    // Base cylinder/octagonal feel tower
+    drawIsoBox(ctx, sx - 2 * z, sy, hw * 0.52, hh * 0.52, 16 * z, '#d4bc96', '#9a825f', '#bfa582', true);
+    drawIsoBox(ctx, sx - 2 * z, sy - 16 * z, hw * 0.4, hh * 0.4, 16 * z, '#dec8a4', '#a68d68', teamMain, false);
+    // Conical cap
+    drawPitchedRoof(ctx, sx - 2 * z, sy - 16 * z, hw * 0.46, hh * 0.46, 16 * z, 11 * z, teamLight, teamDark);
+    // Golden grain sacks stacked beside base
+    ctx.fillStyle = '#eab308';
     ctx.beginPath();
-    ctx.moveTo(sx - hw * 0.18, sy - 46 * z);
-    ctx.lineTo(sx + hw * 0.36, sy - 30 * z);
-    ctx.lineTo(sx - hw * 0.18, sy - 20 * z);
-    ctx.lineTo(sx - hw * 0.72, sy - 30 * z);
-    ctx.closePath();
+    ctx.ellipse(sx + hw * 0.45, sy + hh * 0.2, 5.5 * z, 3.8 * z, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx + hw * 0.32, sy + hh * 0.35, 5 * z, 3.4 * z, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Courtyard wing
-    drawIsoBox(ctx, sx + hw * 0.3, sy + hh * 0.22, hw * 0.32, hh * 0.32, 16 * z, '#9a7b56', '#6e5539', teamRoof);
-    drawBanner(ctx, sx - hw * 0.18, sy - 48 * z, z * 1.15, teamRoofLight);
-  } else {
-    // 2x2 Standard Buildings (House, Mill, Camps, Barracks, Range, Stable, Blacksmith, Market, Siege, Monastery, University)
-    const wallLeft = isStoneEra ? '#b8bec7' : '#a88d6b';
-    const wallRight = isStoneEra ? '#7d8590' : '#7a6347';
-    const heightPx =
-      b.type === 'monastery' || b.type === 'university'
-        ? 30
-        : b.type === 'house'
-          ? 18
-          : 23;
-
-    drawIsoBox(ctx, sx, sy, hw * 0.76, hh * 0.76, heightPx * z, wallLeft, wallRight, teamRoof);
-
-    // Pitched Roof
-    ctx.fillStyle = teamRoofLight;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - (heightPx + 13) * z);
-    ctx.lineTo(sx + hw * 0.76, sy - heightPx * z);
-    ctx.lineTo(sx, sy - (heightPx - 8) * z);
-    ctx.lineTo(sx - hw * 0.76, sy - heightPx * z);
-    ctx.closePath();
-    ctx.fill();
-
-    // Building-specific iconic details
-    if (b.type === 'mill') {
-      // Rotating windmill sails!
-      const hubX = sx + 4 * z;
-      const hubY = sy - 28 * z;
-      ctx.strokeStyle = '#f5deb3';
-      ctx.lineWidth = Math.max(1.5, 2.2 * z);
-      for (let k = 0; k < 4; k++) {
-        const ang = timeSec * 1.6 + (k * Math.PI) / 2;
-        ctx.beginPath();
-        ctx.moveTo(hubX, hubY);
-        ctx.lineTo(hubX + Math.cos(ang) * 14 * z, hubY + Math.sin(ang) * 14 * z);
-        ctx.stroke();
-      }
-    } else if (b.type === 'blacksmith') {
-      // Glowing forge fire
-      ctx.fillStyle = '#f97316';
+    // Large rotating wooden-framed canvas windmill sails!
+    const hubX = sx + 7 * z;
+    const hubY = sy - 27 * z;
+    for (let k = 0; k < 4; k++) {
+      const ang = timeSec * 1.45 + (k * Math.PI) / 2;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      const perpX = -dy;
+      const perpY = dx;
+      const len = 18 * z;
+      // Sail canvas blade
+      ctx.fillStyle = 'rgba(254, 249, 231, 0.9)';
+      ctx.strokeStyle = '#784e26';
+      ctx.lineWidth = Math.max(1, 1.3 * z);
       ctx.beginPath();
-      ctx.arc(sx + 8 * z, sy - 6 * z, 4.2 * z, 0, Math.PI * 2);
+      ctx.moveTo(hubX + dx * 4 * z, hubY + dy * 4 * z);
+      ctx.lineTo(hubX + dx * len, hubY + dy * len);
+      ctx.lineTo(hubX + dx * len + perpX * 4.2 * z, hubY + dy * len + perpY * 4.2 * z);
+      ctx.lineTo(hubX + dx * 4 * z + perpX * 3.8 * z, hubY + dy * 4 * z + perpY * 3.8 * z);
+      ctx.closePath();
       ctx.fill();
-    } else if (b.type === 'monastery') {
-      // Golden steeple cross
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = Math.max(1.5, 2 * z);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - 43 * z);
-      ctx.lineTo(sx, sy - 52 * z);
-      ctx.moveTo(sx - 3.5 * z, sy - 48 * z);
-      ctx.lineTo(sx + 3.5 * z, sy - 48 * z);
       ctx.stroke();
-    } else if (
-      b.type === 'barracks' ||
-      b.type === 'archery_range' ||
-      b.type === 'stable' ||
-      b.type === 'siege_workshop'
-    ) {
-      drawBanner(ctx, sx, sy - (heightPx + 13) * z, z, teamRoofLight);
+      // Main wooden spar
+      ctx.strokeStyle = '#5c3a21';
+      ctx.lineWidth = Math.max(1.4, 2 * z);
+      ctx.beginPath();
+      ctx.moveTo(hubX, hubY);
+      ctx.lineTo(hubX + dx * len, hubY + dy * len);
+      ctx.stroke();
     }
+    ctx.fillStyle = '#5c3a21';
+    ctx.beginPath();
+    ctx.arc(hubX, hubY, 2.8 * z, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (b.type === 'lumber_camp') {
+    // Open-Sided Timber Sawing Shed (4 posts + sloped canopy) + Stacked Cut Logs + Chopping Block
+    // Stacked timber log pile in the yard
+    const logColors = ['#7c4a21', '#945a2b', '#6d3f1b'];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 3 - row; col++) {
+        const lx = sx - 14 * z + col * 6.5 * z + row * 3 * z;
+        const ly = sy + 4 * z - row * 4.2 * z;
+        ctx.fillStyle = logColors[(row + col) % 3];
+        ctx.beginPath();
+        ctx.roundRect(lx, ly - 3 * z, 15 * z, 4.8 * z, 2 * z);
+        ctx.fill();
+        // Pale cut log end-grain
+        ctx.fillStyle = '#e6c596';
+        ctx.beginPath();
+        ctx.arc(lx + 14.2 * z, ly - 0.6 * z, 2.2 * z, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // 4 Open Timber Posts
+    ctx.strokeStyle = '#5c3618';
+    ctx.lineWidth = Math.max(2, 3 * z);
+    const posts = [
+      [sx - hw * 0.56, sy - hh * 0.05],
+      [sx, sy - hh * 0.62],
+      [sx + hw * 0.56, sy - hh * 0.05],
+      [sx, sy + hh * 0.48],
+    ];
+    for (const [px, py] of posts) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, py - 19 * z);
+      ctx.stroke();
+    }
+    // Sloped Open Timber Roof Canopy with team stripe
+    drawPitchedRoof(ctx, sx, sy - 2 * z, hw * 0.72, hh * 0.72, 18 * z, 10 * z, '#9a6234', '#6e4220');
+    ctx.strokeStyle = teamLight;
+    ctx.lineWidth = Math.max(1.8, 2.6 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx - hw * 0.68, sy - 19 * z);
+    ctx.lineTo(sx, sy + hh * 0.72 - 19 * z);
+    ctx.lineTo(sx + hw * 0.68, sy - 19 * z);
+    ctx.stroke();
+    // Chopping stump with gleaming axe blade
+    ctx.fillStyle = '#784821';
+    ctx.fillRect(sx + hw * 0.34, sy + hh * 0.14, 6 * z, 5.5 * z);
+    ctx.fillStyle = '#e6c596';
+    ctx.beginPath();
+    ctx.ellipse(sx + hw * 0.34 + 3 * z, sy + hh * 0.14, 3.2 * z, 1.8 * z, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = Math.max(1.2, 1.8 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx + hw * 0.34 + 3 * z, sy + hh * 0.14);
+    ctx.lineTo(sx + hw * 0.34 + 7 * z, sy + hh * 0.14 - 7 * z);
+    ctx.stroke();
+  } else if (b.type === 'mining_camp') {
+    // Rugged Timber Minehead Gantry + Dark Mine Tunnel + Ore-Filled Mine Cart + Ore Piles
+    // Back timber hoist shed
+    drawIsoBox(ctx, sx - hw * 0.14, sy - hh * 0.14, hw * 0.52, hh * 0.52, 18 * z, '#7a5c3d', '#574029', '#8c6b48', false);
+    // Dark mine shaft arch
+    ctx.fillStyle = '#14110e';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.08, sy + hh * 0.08, 7.5 * z, Math.PI, 0);
+    ctx.lineTo(sx + hw * 0.08 + 7.5 * z, sy + hh * 0.18);
+    ctx.lineTo(sx + hw * 0.08 - 7.5 * z, sy + hh * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    // Tall timber A-frame pulley gantry rising above shaft
+    ctx.strokeStyle = '#9c6838';
+    ctx.lineWidth = Math.max(1.8, 2.5 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx - hw * 0.32, sy - 16 * z);
+    ctx.lineTo(sx - hw * 0.08, sy - 37 * z);
+    ctx.lineTo(sx + hw * 0.16, sy - 16 * z);
+    ctx.moveTo(sx - hw * 0.22, sy - 27 * z);
+    ctx.lineTo(sx + hw * 0.06, sy - 27 * z);
+    ctx.stroke();
+    // Pulley wheel
+    ctx.fillStyle = teamLight;
+    ctx.beginPath();
+    ctx.arc(sx - hw * 0.08, sy - 33 * z, 3.2 * z, 0, Math.PI * 2);
+    ctx.fill();
+    // Wooden rails + Mine Cart loaded with gold & stone ore
+    ctx.strokeStyle = '#525b66';
+    ctx.lineWidth = Math.max(1.2, 1.5 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx + 2 * z, sy + 4 * z);
+    ctx.lineTo(sx + hw * 0.62, sy + hh * 0.32);
+    ctx.stroke();
+    // Cart body
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(sx + hw * 0.18, sy + hh * 0.12, 13 * z, 7.5 * z);
+    // Gold + Stone ore heaped in cart
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.18 + 4 * z, sy + hh * 0.12, 3.6 * z, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.18 + 9 * z, sy + hh * 0.12, 3.4 * z, Math.PI, 0);
+    ctx.fill();
+  } else if (b.type === 'barracks') {
+    // Fortified Infantry Hall + Crenellated Front Wall + Weapon/Shield Rack + War Banner
+    drawIsoBox(ctx, sx - hw * 0.08, sy - hh * 0.08, hw * 0.66, hh * 0.66, 22 * z, stoneL, stoneR, teamMain, true);
+    drawPitchedRoof(ctx, sx - hw * 0.08, sy - hh * 0.08, hw * 0.68, hh * 0.68, 22 * z, 12 * z, teamLight, teamDark);
+    // Front low fortified training parapet
+    drawIsoBox(ctx, sx + hw * 0.32, sy + hh * 0.3, hw * 0.32, hh * 0.32, 9 * z, '#94a3b8', '#64748b', '#cbd5e1', false);
+    // Shield & crossed spears emblem on front wall
+    ctx.fillStyle = teamLight;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(1, 1.3 * z);
+    ctx.beginPath();
+    ctx.arc(sx - hw * 0.25, sy - 6 * z, 4.8 * z, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawBanner(ctx, sx - hw * 0.08, sy - 35 * z, z * 1.15, teamLight);
+  } else if (b.type === 'archery_range') {
+    // Back Timber Shooting Pavilion + Open Sandy Practice Yard + 2 Bright Bullseye Targets!
+    // Back pavilion
+    drawIsoBox(ctx, sx - hw * 0.24, sy - hh * 0.24, hw * 0.52, hh * 0.38, 19 * z, timberL, timberR, teamMain, false);
+    drawPitchedRoof(
+      ctx,
+      sx - hw * 0.24,
+      sy - hh * 0.24,
+      hw * 0.56,
+      hh * 0.42,
+      19 * z,
+      9 * z,
+      teamLight,
+      teamDark
+    );
+    // Two unmistakable red-white-gold bullseye targets on wooden stands in the front yard!
+    const targets = [
+      [sx + hw * 0.22, sy + hh * 0.22],
+      [sx + hw * 0.48, sy + hh * 0.02],
+    ];
+    for (const [tx, ty] of targets) {
+      // Tripod stand
+      ctx.strokeStyle = '#6b4423';
+      ctx.lineWidth = Math.max(1.2, 1.6 * z);
+      ctx.beginPath();
+      ctx.moveTo(tx - 3 * z, ty + 4 * z);
+      ctx.lineTo(tx, ty - 7 * z);
+      ctx.lineTo(tx + 3 * z, ty + 4 * z);
+      ctx.stroke();
+      // Target rings
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 6 * z, 5.2 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 6 * z, 3.4 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 6 * z, 1.5 * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawBanner(ctx, sx - hw * 0.24, sy - 30 * z, z, teamLight);
+  } else if (b.type === 'stable') {
+    // Rustic Timber Horse Barn on back half + Fenced Wooden Paddock & Horse in front!
+    drawIsoBox(ctx, sx - hw * 0.22, sy - hh * 0.22, hw * 0.5, hh * 0.42, 20 * z, '#9e6839', '#734a26', '#b87b46', true);
+    drawPitchedRoof(
+      ctx,
+      sx - hw * 0.22,
+      sy - hh * 0.22,
+      hw * 0.55,
+      hh * 0.46,
+      20 * z,
+      11 * z,
+      teamMain,
+      teamDark
+    );
+    // Hay bale outside barn
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(sx - hw * 0.46, sy + 2 * z, 8 * z, 5 * z);
+    // Front wooden fenced paddock
+    ctx.strokeStyle = '#8c5828';
+    ctx.lineWidth = Math.max(1.4, 2 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx - hw * 0.05, sy + hh * 0.65);
+    ctx.lineTo(sx + hw * 0.68, sy + hh * 0.12);
+    ctx.lineTo(sx + hw * 0.38, sy - hh * 0.12);
+    ctx.stroke();
+    // Paddock fence posts
+    for (const [fx, fy] of [
+      [sx - hw * 0.05, sy + hh * 0.65],
+      [sx + hw * 0.32, sy + hh * 0.38],
+      [sx + hw * 0.68, sy + hh * 0.12],
+    ]) {
+      ctx.fillStyle = '#6b3f1c';
+      ctx.fillRect(fx - 1.4 * z, fy - 6 * z, 2.8 * z, 7 * z);
+    }
+    // Horse standing inside paddock
+    const hx = sx + hw * 0.24;
+    const hy = sy + hh * 0.22;
+    ctx.fillStyle = '#7c431d';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 4 * z, 6.2 * z, 3.6 * z, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(hx - 4 * z, hy - 2 * z, 1.5 * z, 4.5 * z);
+    ctx.fillRect(hx + 2.5 * z, hy - 2 * z, 1.5 * z, 4.5 * z);
+    ctx.beginPath();
+    ctx.arc(hx + 5.5 * z, hy - 7.5 * z, 2.4 * z, 0, Math.PI * 2);
+    ctx.fill();
+    drawBanner(ctx, sx - hw * 0.22, sy - 33 * z, z, teamLight);
+  } else if (b.type === 'blacksmith') {
+    // Dark Stone Smithy Forge + Tall Smoking Stone Chimney + Bright Glowing Hearth + Iron Anvil
+    drawIsoBox(ctx, sx - hw * 0.06, sy - hh * 0.06, hw * 0.64, hh * 0.64, 20 * z, '#6b7280', '#4b5563', '#374151', false);
+    drawPitchedRoof(ctx, sx - hw * 0.06, sy - hh * 0.06, hw * 0.68, hh * 0.68, 20 * z, 9 * z, '#52525b', '#27272a');
+    // Tall prominent stone smokestack chimney
+    drawIsoBox(ctx, sx - hw * 0.28, sy - 20 * z, hw * 0.18, hh * 0.18, 22 * z, '#9ca3af', '#52525b', '#1f2937', false);
+    drawSmokePuff(ctx, sx - hw * 0.28, sy - 43 * z, z * 1.1, timeSec, b.id);
+    // Open Glowing Orange-Yellow Forge Hearth
+    const flicker = 0.88 + Math.sin(timeSec * 12 + b.id) * 0.12;
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.22, sy + hh * 0.16, 6.5 * z, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.22, sy + hh * 0.16, 4.8 * z * flicker, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.22, sy + hh * 0.16, 2.5 * z * flicker, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark Iron Anvil outside
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(sx - hw * 0.26, sy + hh * 0.34, 8 * z, 3.2 * z);
+    ctx.fillRect(sx - hw * 0.22, sy + hh * 0.34 + 3 * z, 4.5 * z, 3 * z);
+  } else if (b.type === 'market') {
+    // Open Cobblestone Plaza + 3 Colorful Striped Merchant Stalls + Crates & Barrels
+    const stalls = [
+      { ox: -hw * 0.26, oy: -hh * 0.24, c1: teamLight, c2: '#fef3c7' },
+      { ox: hw * 0.26, oy: -hh * 0.14, c1: '#eab308', c2: '#fef3c7' },
+      { ox: -hw * 0.08, oy: hh * 0.24, c1: '#dc2626', c2: '#fef3c7' },
+    ];
+    for (const st of stalls) {
+      const mx = sx + st.ox;
+      const my = sy + st.oy;
+      // Wooden counter
+      drawIsoBox(ctx, mx, my, hw * 0.28, hh * 0.28, 7 * z, '#9a6838', '#6e4722', '#c89b62', false);
+      // Support posts
+      ctx.strokeStyle = '#5c3618';
+      ctx.lineWidth = Math.max(1.2, 1.5 * z);
+      ctx.beginPath();
+      ctx.moveTo(mx - hw * 0.22, my - 6 * z);
+      ctx.lineTo(mx - hw * 0.22, my - 15 * z);
+      ctx.moveTo(mx + hw * 0.22, my - 6 * z);
+      ctx.lineTo(mx + hw * 0.22, my - 15 * z);
+      ctx.stroke();
+      // Striped Merchant Awning Canopy
+      drawPitchedRoof(ctx, mx, my, hw * 0.32, hh * 0.32, 14 * z, 6 * z, st.c1, st.c2);
+    }
+    // Trade crates & barrels
+    ctx.fillStyle = '#b46a34';
+    ctx.fillRect(sx + hw * 0.26, sy + hh * 0.2, 6.5 * z, 5.5 * z);
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx + hw * 0.26, sy + hh * 0.2, 6.5 * z, 5.5 * z);
+  } else if (b.type === 'siege_workshop') {
+    // Broad Timber Engineering Workshop + Projecting Wooden Crane Arm + Giant Spoked Wheel + Boulders
+    drawIsoBox(ctx, sx - hw * 0.1, sy - hh * 0.1, hw * 0.68, hh * 0.6, 22 * z, '#855830', '#5c3b1e', '#a16d3e', true);
+    drawPitchedRoof(ctx, sx - hw * 0.1, sy - hh * 0.1, hw * 0.72, hh * 0.64, 22 * z, 10 * z, teamMain, '#6b4220');
+    // Projecting wooden crane boom arm
+    ctx.strokeStyle = '#d6a36c';
+    ctx.lineWidth = Math.max(2, 2.8 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx + hw * 0.12, sy - 22 * z);
+    ctx.lineTo(sx + hw * 0.68, sy - 34 * z);
+    ctx.stroke();
+    // Hanging rope & boulder
+    ctx.strokeStyle = '#e5d6bc';
+    ctx.lineWidth = Math.max(1, 1.3 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx + hw * 0.64, sy - 33 * z);
+    ctx.lineTo(sx + hw * 0.64, sy - 16 * z);
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.64, sy - 14 * z, 3.6 * z, 0, Math.PI * 2);
+    ctx.fill();
+    // Giant spoked siege wheel leaning against left wall
+    const wx = sx - hw * 0.34;
+    const wy = sy + hh * 0.28;
+    ctx.strokeStyle = '#5c3317';
+    ctx.lineWidth = Math.max(1.5, 2.2 * z);
+    ctx.beginPath();
+    ctx.arc(wx, wy - 5 * z, 6.5 * z, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(wx - 6 * z, wy - 5 * z);
+    ctx.lineTo(wx + 6 * z, wy - 5 * z);
+    ctx.moveTo(wx, wy - 11 * z);
+    ctx.lineTo(wx, wy + 1 * z);
+    ctx.stroke();
+  } else if (b.type === 'monastery') {
+    // Tall Pale Limestone Cathedral / Abbey + Glowing Stained-Glass Windows + Golden Cross Steeple
+    drawIsoBox(ctx, sx, sy, hw * 0.68, hh * 0.68, 28 * z, '#e2e8f0', '#94a3b8', '#cbd5e1', true);
+    drawPitchedRoof(ctx, sx, sy, hw * 0.72, hh * 0.72, 28 * z, 16 * z, teamMain, teamDark);
+    // Luminous stained-glass arched windows
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(sx - hw * 0.34, sy - 10 * z, 3.5 * z, Math.PI, 0);
+    ctx.lineTo(sx - hw * 0.34 + 3.5 * z, sy - 4 * z);
+    ctx.lineTo(sx - hw * 0.34 - 3.5 * z, sy - 4 * z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(sx + hw * 0.32, sy - 12 * z, 3.2 * z, Math.PI, 0);
+    ctx.lineTo(sx + hw * 0.32 + 3.2 * z, sy - 6 * z);
+    ctx.lineTo(sx + hw * 0.32 - 3.2 * z, sy - 6 * z);
+    ctx.closePath();
+    ctx.fill();
+    // Tall Golden Steeple Cross
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(2, 2.6 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 44 * z);
+    ctx.lineTo(sx, sy - 59 * z);
+    ctx.moveTo(sx - 5.2 * z, sy - 53 * z);
+    ctx.lineTo(sx + 5.2 * z, sy - 53 * z);
+    ctx.stroke();
+  } else if (b.type === 'university') {
+    // Grand Classical Academy with Pillared Colonnade + Ribbed Observatory Dome & Gold Finial
+    drawIsoBox(ctx, sx, sy, hw * 0.76, hh * 0.76, 24 * z, '#e5dcc8', '#a89b82', '#cbd5e1', true);
+    // Classical white colonnade pillars along front left wall
+    ctx.fillStyle = '#f8fafc';
+    for (let i = 0; i < 3; i++) {
+      const px = sx - hw * 0.56 + i * hw * 0.2;
+      const py = sy - 2 * z + i * hh * 0.22;
+      ctx.fillRect(px - 1.5 * z, py - 15 * z, 3 * z, 15 * z);
+    }
+    // Grand Observatory Dome on roof!
+    ctx.fillStyle = teamMain;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - 26 * z, hw * 0.44, 17 * z, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(1.2, 1.8 * z);
+    ctx.stroke();
+    // Gold dome finial spire
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 43 * z);
+    ctx.lineTo(sx, sy - 51 * z);
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(sx, sy - 51 * z, 2.4 * z, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Fire flicker if heavily damaged (< 50% HP)
@@ -746,7 +1270,16 @@ function drawBuilding(
   // HP Bar & Production Progress Bar when selected or damaged/constructing
   if (!shrouded && (selected || !b.completed || b.hp < b.maxHp || b.queue.length > 0)) {
     const barW = Math.max(28, b.size * 22 * z);
-    const barY = sy - (b.type === 'castle' ? 74 : b.type === 'town_center' ? 56 : 44) * z;
+    const barY =
+      sy -
+      (b.type === 'castle'
+        ? 82
+        : b.type === 'town_center' || b.type === 'monastery' || b.type === 'university'
+          ? 62
+          : b.type === 'watch_tower'
+            ? 60
+            : 46) *
+        z;
 
     if (selected || !b.completed || b.hp < b.maxHp) {
       ctx.fillStyle = 'rgba(0,0,0,0.72)';
@@ -805,7 +1338,8 @@ function drawIsoBox(
   height: number,
   leftColor: string,
   rightColor: string,
-  topColor: string
+  topColor: string,
+  withDoor = true
 ): void {
   ctx.strokeStyle = 'rgba(28, 20, 12, 0.55)';
   ctx.lineWidth = 1;
@@ -833,7 +1367,7 @@ function drawIsoBox(
   ctx.stroke();
 
   // Arched wooden doorway on primary structures
-  if (hw > 15 && height > 14) {
+  if (withDoor && hw > 14 && height > 13) {
     const doorW = hw * 0.24;
     const doorH = Math.min(height * 0.52, 11);
     const dx = cx + hw * 0.35;

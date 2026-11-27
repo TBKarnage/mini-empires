@@ -516,7 +516,15 @@ export function stepSimulation(
             moveAlongPath(state, u, eff.speed, dt);
           } else {
             u.gatherTimer += dt;
-            if (u.gatherTimer >= 0.9) {
+            const farmInterval =
+              u.owner === 2
+                ? state.difficulty === 'easy'
+                  ? 1.75
+                  : state.difficulty === 'normal'
+                    ? 1.15
+                    : 0.9
+                : 0.9;
+            if (u.gatherTimer >= farmInterval) {
               u.gatherTimer = 0;
               const take = Math.min(2, farm.farmFoodRemaining, eff.carryCap - u.carryAmount);
               farm.farmFoodRemaining -= take;
@@ -569,7 +577,15 @@ export function stepSimulation(
           } else {
             u.facing = Math.atan2(node.gy + 0.5 - u.y, node.gx + 0.5 - u.x);
             u.gatherTimer += dt;
-            if (u.gatherTimer >= 0.85) {
+            const nodeInterval =
+              u.owner === 2
+                ? state.difficulty === 'easy'
+                  ? 1.65
+                  : state.difficulty === 'normal'
+                    ? 1.1
+                    : 0.85
+                : 0.85;
+            if (u.gatherTimer >= nodeInterval) {
               u.gatherTimer = 0;
               const take = Math.min(2, node.amount, eff.carryCap - u.carryAmount);
               node.amount -= take;

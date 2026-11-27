@@ -1,9 +1,6 @@
 import { useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import {
-  getEffectiveUnitStats,
-  getUnitDisplayName,
-} from '../engine/combat';
+import { getEffectiveUnitStats, getUnitDisplayName } from '../engine/combat';
 import { canAfford, checkTechAvailability } from '../engine/commands';
 import {
   ageAtLeast,
@@ -23,6 +20,7 @@ import type {
   UnitStance,
   UnitType,
 } from '../engine/types';
+import { GameIcon } from './GameIcon';
 
 interface BottomHudProps {
   state: GameState;
@@ -30,6 +28,7 @@ interface BottomHudProps {
   selectedBuilding: BuildingEntity | null;
   placingBuilding: BuildingType | null;
   attackMoveArmed: boolean;
+  isCompactViewport: boolean;
   minimapRef: RefObject<HTMLCanvasElement | null>;
   onSelectBuildType: (type: BuildingType | null) => void;
   onTrainUnit: (buildingId: number, unitType: UnitType) => void;
@@ -40,17 +39,27 @@ interface BottomHudProps {
   onSetStance: (stance: UnitStance) => void;
   onStopUnits: () => void;
   onFilterUnitType: (type: UnitType) => void;
+  onClearSelection: () => void;
   onCenterTownCenter: () => void;
   onMinimapJump: (mx: number, my: number) => void;
 }
 
-function formatCost(cost: Partial<ResourceBag>): string {
-  const parts: string[] = [];
-  if (cost.food) parts.push(`${cost.food}🌾`);
-  if (cost.wood) parts.push(`${cost.wood}🪵`);
-  if (cost.gold) parts.push(`${cost.gold}🪙`);
-  if (cost.stone) parts.push(`${cost.stone}🪨`);
-  return parts.join(' ');
+function CostRow({ cost }: { cost: Partial<ResourceBag> }) {
+  const entries: Array<{ key: ResourceType; amount: number }> = [];
+  if (cost.food) entries.push({ key: 'food', amount: cost.food });
+  if (cost.wood) entries.push({ key: 'wood', amount: cost.wood });
+  if (cost.gold) entries.push({ key: 'gold', amount: cost.gold });
+  if (cost.stone) entries.push({ key: 'stone', amount: cost.stone });
+  return (
+    <span className="cmd-card-cost-row">
+      {entries.map((item) => (
+        <span key={item.key} className="cmd-cost-chip">
+          <GameIcon name={item.key} size={12} />
+          <span>{item.amount}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export function BottomHud({
@@ -59,6 +68,7 @@ export function BottomHud({
   selectedBuilding,
   placingBuilding,
   attackMoveArmed,
+  isCompactViewport,
   minimapRef,
   onSelectBuildType,
   onTrainUnit,
@@ -69,6 +79,7 @@ export function BottomHud({
   onSetStance,
   onStopUnits,
   onFilterUnitType,
+  onClearSelection,
   onCenterTownCenter,
   onMinimapJump,
 }: BottomHudProps) {
@@ -100,46 +111,162 @@ export function BottomHud({
     : null;
 
   return (
-    <section className="bottom-hud" aria-label="Command Panel">
-      {/* Left: Contextual Command Grid */}
-      <div className="hud-panel">
+    <section
+      className={`bottom-hud ${isCompactViewport ? 'bottom-hud-compact' : ''}`}
+      aria-label="Command Panel"
+    >
+      {/* Mobile Compact Inspector Strip — ensures portrait phones see HP, stats, filters, & queues */}
+      {isCompactViewport && (
+        <div className="hud-inspector-mobile">
+          {primaryUnit && primaryStats ? (
+            <div className="mobile-insp-row">
+              <div className="mobile-insp-main">
+                <span className="mobile-insp-title">
+                  <GameIcon name={primaryUnit.type} size={15} />
+                  <span>
+                    {getUnitDisplayName(
+                      primaryUnit.type,
+                      state.players[primaryUnit.owner].researched
+                    )}
+                    {selectedUnits.length > 1 ? ` (${selectedUnits.length})` : ''}
+                  </span>
+                </span>
+                {selectedUnits.length > 1 ? (
+                  <div className="mobile-insp-chips">
+                    {Array.from(unitCounts.entries()).map(([ut, count]) => (
+                      <button
+                        key={ut}
+                        type="button"
+                        className="aoe-btn mobile-mini-chip"
+                        onClick={() => onFilterUnitType(ut)}
+                      >
+                        <GameIcon name={ut} size={12} />
+                        <span>×{count}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="mobile-insp-meta">
+                    HP {Math.ceil(primaryUnit.hp)}/{primaryUnit.maxHp} · Atk{' '}
+                    {primaryStats.attacks.melee ?? primaryStats.attacks.pierce ?? 0}
+                    {primaryUnit.carryType && primaryUnit.carryAmount > 0
+                      ? ` · ${primaryUnit.carryAmount}/${primaryStats.carryCap}`
+                      : ''}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="aoe-btn mobile-mini-chip"
+                aria-label="Deselect"
+                onClick={onClearSelection}
+              >
+                <GameIcon name="close" size={12} />
+              </button>
+            </div>
+          ) : selectedBuilding ? (
+            <div className="mobile-insp-row">
+              <div className="mobile-insp-main">
+                <span className="mobile-insp-title">
+                  <GameIcon name={selectedBuilding.type} size={15} />
+                  <span>{BUILDING_DEFS[selectedBuilding.type].name}</span>
+                  <span className="mobile-insp-meta">
+                    {Math.ceil(selectedBuilding.hp)}/{selectedBuilding.maxHp}
+                  </span>
+                </span>
+                {selectedBuilding.queue.length > 0 && (
+                  <div className="mobile-insp-chips">
+                    {selectedBuilding.queue.map((q, idx) => {
+                      const iconName =
+                        q.kind === 'unit' && q.unitType
+                          ? q.unitType
+                          : q.techId
+                            ? q.techId
+                            : 'star';
+                      return (
+                        <button
+                          key={`${idx}-${q.kind}-${q.unitType ?? q.techId ?? 'item'}`}
+                          type="button"
+                          className="aoe-btn mobile-mini-chip"
+                          title="Tap to cancel & refund"
+                          onClick={() => onCancelQueue(selectedBuilding.id, idx)}
+                        >
+                          <GameIcon name={iconName} size={12} />
+                          <span>{Math.ceil(q.remainingTime)}s</span>
+                          <GameIcon name="close" size={10} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="aoe-btn mobile-mini-chip"
+                aria-label="Deselect"
+                onClick={onClearSelection}
+              >
+                <GameIcon name="close" size={12} />
+              </button>
+            </div>
+          ) : (
+            <div className="mobile-insp-row">
+              <span className="mobile-insp-hint">
+                Tap a <strong>Villager</strong> to gather/build, or <strong>Town Center</strong> to train.
+              </span>
+              <button
+                id="btn-center-tc"
+                type="button"
+                className="aoe-btn aoe-btn-gold mobile-mini-chip"
+                onClick={onCenterTownCenter}
+              >
+                <GameIcon name="home" size={13} />
+                <span>TC</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Left (or Full-Width on Phone): Contextual Command Grid */}
+      <div className="hud-panel hud-cmd-panel">
         {hasVillagerSelected && (
           <>
-            <div style={{ display: 'flex', gap: 5, marginBottom: 5, flexWrap: 'wrap' }}>
+            <div className="hud-tab-row">
               <button
                 id="btn-build-tab-econ"
                 type="button"
-                className={`aoe-btn ${buildCategory === 'economy' ? 'aoe-btn-gold' : ''}`}
-                style={{ padding: '3px 8px', fontSize: 11.5 }}
+                className={`aoe-btn hud-tab-btn ${buildCategory === 'economy' ? 'aoe-btn-gold' : ''}`}
                 onClick={() => {
                   soundEngine.playUiClick();
                   setBuildCategory('economy');
                 }}
               >
-                🏠 Economy Build
+                <GameIcon name="economy" size={14} />
+                <span>Economy</span>
               </button>
               <button
                 id="btn-build-tab-mil"
                 type="button"
-                className={`aoe-btn ${buildCategory === 'military' ? 'aoe-btn-gold' : ''}`}
-                style={{ padding: '3px 8px', fontSize: 11.5 }}
+                className={`aoe-btn hud-tab-btn ${buildCategory === 'military' ? 'aoe-btn-gold' : ''}`}
                 onClick={() => {
                   soundEngine.playUiClick();
                   setBuildCategory('military');
                 }}
               >
-                🏰 Military Build
+                <GameIcon name="military" size={14} />
+                <span>Military</span>
               </button>
               <button
                 type="button"
-                className="aoe-btn"
-                style={{ padding: '3px 8px', fontSize: 11.5 }}
+                className="aoe-btn hud-tab-btn"
                 onClick={() => {
                   soundEngine.playUiClick();
                   onStopUnits();
                 }}
               >
-                ✋ Stop
+                <GameIcon name="stop" size={14} />
+                <span>Stop</span>
               </button>
             </div>
 
@@ -164,11 +291,18 @@ export function BottomHud({
                       }}
                     >
                       <span className="cmd-card-top">
-                        <span>{def.icon}</span>
-                        <span>{def.name}</span>
+                        <GameIcon name={bt} size={16} />
+                        <span className="cmd-card-name">{def.name}</span>
                       </span>
                       <span className="cmd-card-cost">
-                        {unlocked ? formatCost(def.cost) : `🔒 ${def.age.toUpperCase()}`}
+                        {unlocked ? (
+                          <CostRow cost={def.cost} />
+                        ) : (
+                          <span className="cmd-cost-chip">
+                            <GameIcon name="lock" size={11} />
+                            <span>{def.age.toUpperCase()}</span>
+                          </span>
+                        )}
                       </span>
                     </button>
                   );
@@ -189,7 +323,10 @@ export function BottomHud({
                 onToggleAttackMove();
               }}
             >
-              <span className="cmd-card-top">⚔️ Attack-Move</span>
+              <span className="cmd-card-top">
+                <GameIcon name="sword" size={16} />
+                <span className="cmd-card-name">Attack-Move</span>
+              </span>
               <span className="cmd-card-cost">Tap ground (A)</span>
             </button>
             <button
@@ -198,8 +335,11 @@ export function BottomHud({
               className={`cmd-card-btn ${primaryUnit?.stance === 'aggressive' ? 'aoe-btn-active' : ''}`}
               onClick={() => onSetStance('aggressive')}
             >
-              <span className="cmd-card-top">🔥 Aggressive</span>
-              <span className="cmd-card-cost">Pursue enemies</span>
+              <span className="cmd-card-top">
+                <GameIcon name="flame" size={16} />
+                <span className="cmd-card-name">Aggressive</span>
+              </span>
+              <span className="cmd-card-cost">Pursue foes</span>
             </button>
             <button
               id="btn-stance-defensive"
@@ -207,8 +347,11 @@ export function BottomHud({
               className={`cmd-card-btn ${primaryUnit?.stance === 'defensive' ? 'aoe-btn-active' : ''}`}
               onClick={() => onSetStance('defensive')}
             >
-              <span className="cmd-card-top">🛡️ Defensive</span>
-              <span className="cmd-card-cost">Guard nearby</span>
+              <span className="cmd-card-top">
+                <GameIcon name="shield" size={16} />
+                <span className="cmd-card-name">Defensive</span>
+              </span>
+              <span className="cmd-card-cost">Guard area</span>
             </button>
             <button
               id="btn-stance-stand"
@@ -216,8 +359,11 @@ export function BottomHud({
               className={`cmd-card-btn ${primaryUnit?.stance === 'stand_ground' ? 'aoe-btn-active' : ''}`}
               onClick={() => onSetStance('stand_ground')}
             >
-              <span className="cmd-card-top">⚓ Stand Ground</span>
-              <span className="cmd-card-cost">Hold position</span>
+              <span className="cmd-card-top">
+                <GameIcon name="anchor" size={16} />
+                <span className="cmd-card-name">Stand Ground</span>
+              </span>
+              <span className="cmd-card-cost">Hold spot</span>
             </button>
             <button
               id="btn-cmd-stop"
@@ -225,7 +371,10 @@ export function BottomHud({
               className="cmd-card-btn"
               onClick={onStopUnits}
             >
-              <span className="cmd-card-top">✋ Stop</span>
+              <span className="cmd-card-top">
+                <GameIcon name="stop" size={16} />
+                <span className="cmd-card-name">Stop</span>
+              </span>
               <span className="cmd-card-cost">Halt orders (S)</span>
             </button>
           </div>
@@ -234,8 +383,8 @@ export function BottomHud({
         {!hasVillagerSelected && !hasMilitarySelected && selectedBuilding && selectedBuilding.owner === 1 && (
           <div className="cmd-grid">
             {!selectedBuilding.completed ? (
-              <div style={{ fontSize: 12.5, color: 'var(--parchment-200)', padding: 4 }}>
-                🏗️ Under construction ({Math.round(selectedBuilding.buildProgress * 100)}%) — select a Villager and tap to speed up!
+              <div className="cmd-empty-note">
+                Under construction ({Math.round(selectedBuilding.buildProgress * 100)}%) — select a Villager and tap to build faster!
               </div>
             ) : (
               <>
@@ -259,11 +408,18 @@ export function BottomHud({
                       }}
                     >
                       <span className="cmd-card-top">
-                        <span>{uDef.icon}</span>
-                        <span>{dispName}</span>
+                        <GameIcon name={ut} size={16} />
+                        <span className="cmd-card-name">{dispName}</span>
                       </span>
                       <span className="cmd-card-cost">
-                        {unlocked ? formatCost(uDef.cost) : `🔒 ${uDef.age.toUpperCase()}`}
+                        {unlocked ? (
+                          <CostRow cost={uDef.cost} />
+                        ) : (
+                          <span className="cmd-cost-chip">
+                            <GameIcon name="lock" size={11} />
+                            <span>{uDef.age.toUpperCase()}</span>
+                          </span>
+                        )}
                       </span>
                     </button>
                   );
@@ -274,7 +430,6 @@ export function BottomHud({
                   .filter((tid) => !p1.researched.includes(tid))
                   .map((tid) => {
                     const tDef = TECH_DEFS[tid];
-                    // Hide wrong-age advancement buttons so only the next Age shows up cleanly
                     if (tDef.advancesToAge && tDef.age !== p1.age) return null;
                     const check = checkTechAvailability(state, 1, tid);
                     return (
@@ -291,13 +446,15 @@ export function BottomHud({
                         }}
                       >
                         <span className="cmd-card-top">
-                          <span>{tDef.icon}</span>
-                          <span>{tDef.name}</span>
+                          <GameIcon name={tid} size={16} />
+                          <span className="cmd-card-name">{tDef.name}</span>
                         </span>
                         <span className="cmd-card-cost">
-                          {check.reason && check.reason !== 'Insufficient resources'
-                            ? check.reason
-                            : formatCost(tDef.cost)}
+                          {check.reason && check.reason !== 'Insufficient resources' ? (
+                            <span className="cmd-reason-text">{check.reason}</span>
+                          ) : (
+                            <CostRow cost={tDef.cost} />
+                          )}
                         </span>
                       </button>
                     );
@@ -317,9 +474,15 @@ export function BottomHud({
                           onMarketTrade('buy', res);
                         }}
                       >
-                        <span className="cmd-card-top">Buy +100 {res}</span>
+                        <span className="cmd-card-top">
+                          <GameIcon name={res} size={15} />
+                          <span className="cmd-card-name">Buy +100</span>
+                        </span>
                         <span className="cmd-card-cost">
-                          -{res === 'stone' ? 145 : 125}🪙
+                          <span className="cmd-cost-chip">
+                            <GameIcon name="gold" size={12} />
+                            <span>-{res === 'stone' ? 145 : 125}</span>
+                          </span>
                         </span>
                       </button>
                     ))}
@@ -334,9 +497,15 @@ export function BottomHud({
                           onMarketTrade('sell', res);
                         }}
                       >
-                        <span className="cmd-card-top">Sell -100 {res}</span>
+                        <span className="cmd-card-top">
+                          <GameIcon name={res} size={15} />
+                          <span className="cmd-card-name">Sell -100</span>
+                        </span>
                         <span className="cmd-card-cost">
-                          +{res === 'stone' ? 95 : 75}🪙
+                          <span className="cmd-cost-chip">
+                            <GameIcon name="gold" size={12} />
+                            <span>+{res === 'stone' ? 95 : 75}</span>
+                          </span>
                         </span>
                       </button>
                     ))}
@@ -348,7 +517,7 @@ export function BottomHud({
         )}
 
         {!hasVillagerSelected && !hasMilitarySelected && !selectedBuilding && (
-          <div style={{ fontSize: 12.5, color: 'var(--parchment-200)', lineHeight: 1.45 }}>
+          <div className="cmd-empty-note">
             <strong style={{ color: 'var(--gold-300)' }}>Royal Advisor:</strong> Tap a{' '}
             <strong>Villager</strong> to gather trees/berries/gold or construct buildings, or tap your{' '}
             <strong>Town Center</strong> to train Villagers &amp; advance to the Feudal Age!
@@ -357,150 +526,160 @@ export function BottomHud({
       </div>
 
       {/* Center: Unit / Building Inspector (Desktop & iPad) */}
-      <div className="hud-panel hud-inspector-desktop">
-        {primaryUnit && primaryStats && (
-          <>
-            <div className="inspector-header">
-              <span className="inspector-title">
-                {UNIT_DEFS[primaryUnit.type].icon}{' '}
-                {getUnitDisplayName(
-                  primaryUnit.type,
-                  state.players[primaryUnit.owner].researched
-                )}
-                {selectedUnits.length > 1 ? ` (${selectedUnits.length} selected)` : ''}
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--parchment-200)' }}>
-                HP {Math.ceil(primaryUnit.hp)}/{primaryUnit.maxHp}
-              </span>
-            </div>
-            <div className="hp-bar-track">
-              <div
-                className="hp-bar-fill"
-                style={{ width: `${Math.min(100, (primaryUnit.hp / primaryUnit.maxHp) * 100)}%` }}
-              />
-            </div>
-
-            {selectedUnits.length > 1 ? (
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                {Array.from(unitCounts.entries()).map(([ut, count]) => (
-                  <button
-                    key={ut}
-                    type="button"
-                    className="aoe-btn"
-                    style={{ padding: '3px 8px', fontSize: 12 }}
-                    onClick={() => onFilterUnitType(ut)}
-                  >
-                    {UNIT_DEFS[ut].icon} ×{count}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="stat-tags">
-                <span className="stat-chip">{UNIT_DEFS[primaryUnit.type].roleTag}</span>
-                <span className="stat-chip">
-                  ⚔️ Atk:{' '}
-                  {primaryStats.attacks.melee ?? primaryStats.attacks.pierce ?? 0}
-                </span>
-                <span className="stat-chip">
-                  🛡️ Arm: {primaryStats.armors.melee ?? 0}/{primaryStats.armors.pierce ?? 0}
-                </span>
-                {primaryStats.range > 0 && (
-                  <span className="stat-chip">🎯 Range: {primaryStats.range}</span>
-                )}
-                {primaryUnit.carryType && primaryUnit.carryAmount > 0 && (
-                  <span className="stat-chip">
-                    🎒 {primaryUnit.carryAmount}/{primaryStats.carryCap} {primaryUnit.carryType}
+      {!isCompactViewport && (
+        <div className="hud-panel hud-inspector-desktop">
+          {primaryUnit && primaryStats && (
+            <>
+              <div className="inspector-header">
+                <span className="inspector-title">
+                  <GameIcon name={primaryUnit.type} size={16} />
+                  <span>
+                    {getUnitDisplayName(
+                      primaryUnit.type,
+                      state.players[primaryUnit.owner].researched
+                    )}
+                    {selectedUnits.length > 1 ? ` (${selectedUnits.length} selected)` : ''}
                   </span>
-                )}
+                </span>
+                <span style={{ fontSize: 12, color: 'var(--parchment-200)', flexShrink: 0 }}>
+                  HP {Math.ceil(primaryUnit.hp)}/{primaryUnit.maxHp}
+                </span>
               </div>
-            )}
-          </>
-        )}
+              <div className="hp-bar-track">
+                <div
+                  className="hp-bar-fill"
+                  style={{ width: `${Math.min(100, (primaryUnit.hp / primaryUnit.maxHp) * 100)}%` }}
+                />
+              </div>
 
-        {!primaryUnit && selectedBuilding && (
-          <>
-            <div className="inspector-header">
-              <span className="inspector-title">
-                {BUILDING_DEFS[selectedBuilding.type].icon}{' '}
-                {BUILDING_DEFS[selectedBuilding.type].name}
-              </span>
-              <span style={{ fontSize: 12 }}>
-                HP {Math.ceil(selectedBuilding.hp)}/{selectedBuilding.maxHp}
-              </span>
-            </div>
-            <div className="hp-bar-track">
-              <div
-                className="hp-bar-fill"
-                style={{
-                  width: `${Math.min(100, (selectedBuilding.hp / selectedBuilding.maxHp) * 100)}%`,
-                }}
-              />
-            </div>
-
-            {selectedBuilding.queue.length > 0 ? (
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-                {selectedBuilding.queue.map((q, idx) => {
-                  const label =
-                    q.kind === 'unit' && q.unitType
-                      ? `${UNIT_DEFS[q.unitType].icon} ${Math.ceil(q.remainingTime)}s`
-                      : q.techId
-                        ? `${TECH_DEFS[q.techId].icon} ${Math.ceil(q.remainingTime)}s`
-                        : '';
-                  return (
+              {selectedUnits.length > 1 ? (
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {Array.from(unitCounts.entries()).map(([ut, count]) => (
                     <button
-                      key={`${idx}-${label}`}
+                      key={ut}
                       type="button"
                       className="aoe-btn"
-                      style={{ padding: '2px 7px', fontSize: 11.5 }}
-                      title="Click to cancel & refund"
-                      onClick={() => onCancelQueue(selectedBuilding.id, idx)}
+                      style={{ padding: '4px 8px', fontSize: 12 }}
+                      onClick={() => onFilterUnitType(ut)}
                     >
-                      {label} ✕
+                      <GameIcon name={ut} size={14} />
+                      <span>×{count}</span>
                     </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div style={{ fontSize: 11.5, color: 'var(--parchment-400)' }}>
-                {BUILDING_DEFS[selectedBuilding.type].description}
-              </div>
-            )}
-          </>
-        )}
+                  ))}
+                </div>
+              ) : (
+                <div className="stat-tags">
+                  <span className="stat-chip">{UNIT_DEFS[primaryUnit.type].roleTag}</span>
+                  <span className="stat-chip">
+                    <GameIcon name="sword" size={12} /> Atk:{' '}
+                    {primaryStats.attacks.melee ?? primaryStats.attacks.pierce ?? 0}
+                  </span>
+                  <span className="stat-chip">
+                    <GameIcon name="shield" size={12} /> Arm: {primaryStats.armors.melee ?? 0}/
+                    {primaryStats.armors.pierce ?? 0}
+                  </span>
+                  {primaryStats.range > 0 && (
+                    <span className="stat-chip">Range: {primaryStats.range}</span>
+                  )}
+                  {primaryUnit.carryType && primaryUnit.carryAmount > 0 && (
+                    <span className="stat-chip">
+                      <GameIcon name={primaryUnit.carryType} size={12} /> {primaryUnit.carryAmount}/
+                      {primaryStats.carryCap}
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
 
-        {!primaryUnit && !selectedBuilding && (
-          <div style={{ fontSize: 12, color: 'var(--parchment-400)' }}>
-            <div>• Left-drag or toggle 🔲 Box to group-select units</div>
-            <div>• Right-click (or tap target) to Move, Gather, Build, or Attack</div>
-            <div>• Tap Minimap to jump camera across the valley</div>
-          </div>
-        )}
-      </div>
+          {!primaryUnit && selectedBuilding && (
+            <>
+              <div className="inspector-header">
+                <span className="inspector-title">
+                  <GameIcon name={selectedBuilding.type} size={16} />
+                  <span>{BUILDING_DEFS[selectedBuilding.type].name}</span>
+                </span>
+                <span style={{ fontSize: 12, flexShrink: 0 }}>
+                  HP {Math.ceil(selectedBuilding.hp)}/{selectedBuilding.maxHp}
+                </span>
+              </div>
+              <div className="hp-bar-track">
+                <div
+                  className="hp-bar-fill"
+                  style={{
+                    width: `${Math.min(100, (selectedBuilding.hp / selectedBuilding.maxHp) * 100)}%`,
+                  }}
+                />
+              </div>
 
-      {/* Right: Diamond Isometric Minimap + Quick Jump */}
-      <div className="minimap-box">
-        <canvas
-          ref={minimapRef}
-          id="minimap-canvas"
-          className="minimap-canvas"
-          width={142}
-          height={92}
-          onPointerDown={handleMinimapPointer}
-          onPointerMove={handleMinimapPointer}
-        />
-        <div style={{ display: 'flex', gap: 4 }}>
+              {selectedBuilding.queue.length > 0 ? (
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {selectedBuilding.queue.map((q, idx) => {
+                    const iconName =
+                      q.kind === 'unit' && q.unitType
+                        ? q.unitType
+                        : q.techId
+                          ? q.techId
+                          : 'star';
+                    return (
+                      <button
+                        key={`${idx}-${q.kind}-${q.unitType ?? q.techId ?? 'item'}`}
+                        type="button"
+                        className="aoe-btn"
+                        style={{ padding: '3px 8px', fontSize: 11.5 }}
+                        title="Click to cancel & refund"
+                        onClick={() => onCancelQueue(selectedBuilding.id, idx)}
+                      >
+                        <GameIcon name={iconName} size={14} />
+                        <span>{Math.ceil(q.remainingTime)}s</span>
+                        <GameIcon name="close" size={11} />
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={{ fontSize: 12, color: 'var(--parchment-400)', lineHeight: 1.35 }}>
+                  {BUILDING_DEFS[selectedBuilding.type].description}
+                </div>
+              )}
+            </>
+          )}
+
+          {!primaryUnit && !selectedBuilding && (
+            <div style={{ fontSize: 12, color: 'var(--parchment-400)', lineHeight: 1.45 }}>
+              <div>• Drag (or toggle Box Select) to select multiple units</div>
+              <div>• Right-click or tap target to Move, Gather, Build, or Attack</div>
+              <div>• Tap Minimap to jump camera across the valley</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Right: Diamond Isometric Minimap + Quick Jump (Desktop & iPad; floats in viewport on Phone Portrait) */}
+      {!isCompactViewport && (
+        <div className="minimap-box">
+          <canvas
+            ref={minimapRef}
+            id="minimap-canvas"
+            className="minimap-canvas"
+            width={154}
+            height={102}
+            onPointerDown={handleMinimapPointer}
+            onPointerMove={handleMinimapPointer}
+          />
           <button
             id="btn-center-tc"
             type="button"
             className="aoe-btn"
-            style={{ padding: '2px 8px', fontSize: 11.5 }}
+            style={{ padding: '3px 10px', fontSize: 12, width: '100%' }}
             title="Center on Town Center (H)"
             onClick={onCenterTownCenter}
           >
-            🏛️ Home
+            <GameIcon name="home" size={14} />
+            <span>Home</span>
           </button>
         </div>
-      </div>
+      )}
     </section>
   );
 }

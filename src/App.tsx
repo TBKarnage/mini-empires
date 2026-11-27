@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { BottomHud } from './components/BottomHud';
+import { GameIcon } from './components/GameIcon';
 import { SettingsModal } from './components/SettingsModal';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -86,6 +87,18 @@ export default function App() {
   const [placingBuilding, setPlacingBuilding] = useState<BuildingType | null>(null);
   const [attackMoveArmed, setAttackMoveArmed] = useState(false);
   const [touchDragMode, setTouchDragMode] = useState<'pan' | 'box'>('pan');
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 740 : false
+  );
+  const [mobileMinimapOpen, setMobileMinimapOpen] = useState(true);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsCompactViewport(window.innerWidth <= 740);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Snapshot of GameState synced at ~10Hz and on immediate HUD actions while canvas runs at 60fps
   const [hudState, setHudState] = useState<GameState | null>(null);
@@ -160,6 +173,9 @@ export default function App() {
     }
   }, [centerCameraOnGrid]);
 
+  const getInitialZoom = () =>
+    window.innerWidth < 540 ? 0.72 : window.innerWidth < 820 ? 0.86 : 0.98;
+
   const startNewGame = useCallback(
     (opts: { difficulty: DifficultyId; mapTheme: MapThemeId; fastStart: boolean }) => {
       soundEngine.unlock();
@@ -182,7 +198,7 @@ export default function App() {
       const tc = st.buildings.find((b) => b.owner === 1 && b.type === 'town_center');
       if (tc) {
         const { wx, wy } = gridToWorld(tc.gx + 1.5, tc.gy + 1.5, 0);
-        camRef.current = { x: wx, y: wy, zoom: window.innerWidth < 680 ? 0.82 : 0.98 };
+        camRef.current = { x: wx, y: wy, zoom: getInitialZoom() };
       }
     },
     [settings.sandboxRevealFog]
@@ -204,7 +220,7 @@ export default function App() {
     const tc = loaded.buildings.find((b) => b.owner === 1 && b.type === 'town_center');
     if (tc) {
       const { wx, wy } = gridToWorld(tc.gx + 1.5, tc.gy + 1.5, 0);
-      camRef.current = { x: wx, y: wy, zoom: window.innerWidth < 680 ? 0.82 : 0.98 };
+      camRef.current = { x: wx, y: wy, zoom: getInitialZoom() };
     }
   }, []);
 
@@ -882,19 +898,94 @@ export default function App() {
 
         {placingBuilding && (
           <div className="placement-banner">
+            <GameIcon name={placingBuilding} size={16} />
             <span>
-              🏗️ Tap green tile to place{' '}
-              <strong>{BUILDING_DEFS[placingBuilding].name}</strong>
+              Tap green tile to place <strong>{BUILDING_DEFS[placingBuilding].name}</strong>
             </span>
             <button
               id="btn-cancel-placement"
               type="button"
               className="aoe-btn aoe-btn-danger"
-              style={{ padding: '3px 8px', fontSize: 12 }}
+              style={{ padding: '4px 9px', fontSize: 12 }}
               onClick={() => setPlacingBuilding(null)}
             >
               Cancel
             </button>
+          </div>
+        )}
+
+        {/* Mobile Portrait Floating Collapsible Minimap (keeps Bottom HUD 100% full width!) */}
+        {isCompactViewport && (
+          <div className="mobile-minimap-dock">
+            {mobileMinimapOpen ? (
+              <div className="mobile-minimap-card">
+                <canvas
+                  ref={minimapRef}
+                  id="minimap-canvas"
+                  className="minimap-canvas mobile-minimap-canvas"
+                  width={126}
+                  height={80}
+                  onPointerDown={(e) => {
+                    const canvas = e.currentTarget;
+                    const rect = canvas.getBoundingClientRect();
+                    if (rect.width <= 0 || rect.height <= 0 || !gameRef.current) return;
+                    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+                    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+                    const pt = minimapPointToGrid(
+                      mx,
+                      my,
+                      canvas.width,
+                      canvas.height,
+                      gameRef.current.width
+                    );
+                    if (pt) centerCameraOnGrid(pt.gx, pt.gy);
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.buttons === 0) return;
+                    const canvas = e.currentTarget;
+                    const rect = canvas.getBoundingClientRect();
+                    if (rect.width <= 0 || rect.height <= 0 || !gameRef.current) return;
+                    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+                    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+                    const pt = minimapPointToGrid(
+                      mx,
+                      my,
+                      canvas.width,
+                      canvas.height,
+                      gameRef.current.width
+                    );
+                    if (pt) centerCameraOnGrid(pt.gx, pt.gy);
+                  }}
+                />
+                <button
+                  id="btn-toggle-mobile-minimap"
+                  type="button"
+                  className="aoe-btn mobile-minimap-hide"
+                  aria-label="Hide Minimap"
+                  title="Hide Minimap"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setMobileMinimapOpen(false);
+                  }}
+                >
+                  <GameIcon name="close" size={11} />
+                </button>
+              </div>
+            ) : (
+              <button
+                id="btn-toggle-mobile-minimap"
+                type="button"
+                className="aoe-btn"
+                style={{ padding: '5px 9px', fontSize: 12 }}
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setMobileMinimapOpen(true);
+                }}
+              >
+                <GameIcon name="map" size={14} />
+                <span>Map</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -903,48 +994,58 @@ export default function App() {
           <button
             id="btn-touch-mode-toggle"
             type="button"
-            className={`aoe-btn ${touchDragMode === 'box' ? 'aoe-btn-gold' : ''}`}
-            style={{ padding: '5px 9px', fontSize: 12 }}
+            className={`aoe-btn touch-tool-btn ${touchDragMode === 'box' ? 'aoe-btn-gold' : ''}`}
             onClick={() => {
               soundEngine.playUiClick();
               setTouchDragMode((m) => (m === 'pan' ? 'box' : 'pan'));
             }}
           >
-            {touchDragMode === 'pan' ? '✋ Drag: Pan' : '🔲 Drag: Box Select'}
+            <GameIcon name={touchDragMode === 'pan' ? 'pan' : 'box_select'} size={14} />
+            <span>{touchDragMode === 'pan' ? (isCompactViewport ? 'Pan' : 'Drag: Pan') : isCompactViewport ? 'Box' : 'Drag: Box Select'}</span>
           </button>
           <button
             id="btn-zoom-in"
             type="button"
-            className="aoe-btn"
-            style={{ padding: '5px 9px', fontSize: 12 }}
+            className="aoe-btn touch-tool-btn"
             aria-label="Zoom In"
             onClick={() => {
               camRef.current.zoom = Math.min(1.75, camRef.current.zoom * 1.18);
             }}
           >
-            ➕
+            <GameIcon name="zoom_in" size={14} />
           </button>
           <button
             id="btn-zoom-out"
             type="button"
-            className="aoe-btn"
-            style={{ padding: '5px 9px', fontSize: 12 }}
+            className="aoe-btn touch-tool-btn"
             aria-label="Zoom Out"
             onClick={() => {
               camRef.current.zoom = Math.max(0.55, camRef.current.zoom / 1.18);
             }}
           >
-            ➖
+            <GameIcon name="zoom_out" size={14} />
           </button>
-          {selectedUnitIds.length > 0 && (
+          {isCompactViewport && (
+            <button
+              id="btn-center-tc-float"
+              type="button"
+              className="aoe-btn touch-tool-btn"
+              title="Center on Town Center"
+              onClick={centerOnTownCenter}
+            >
+              <GameIcon name="home" size={14} />
+              <span>Home</span>
+            </button>
+          )}
+          {!isCompactViewport && selectedUnitIds.length > 0 && (
             <button
               id="btn-deselect-units"
               type="button"
-              className="aoe-btn"
-              style={{ padding: '5px 9px', fontSize: 12 }}
+              className="aoe-btn touch-tool-btn"
               onClick={() => setSelectedUnitIds([])}
             >
-              ✕ Deselect ({selectedUnitIds.length})
+              <GameIcon name="close" size={12} />
+              <span>Deselect ({selectedUnitIds.length})</span>
             </button>
           )}
         </div>
@@ -956,6 +1057,7 @@ export default function App() {
         selectedBuilding={selectedBuilding}
         placingBuilding={placingBuilding}
         attackMoveArmed={attackMoveArmed}
+        isCompactViewport={isCompactViewport}
         minimapRef={minimapRef}
         onSelectBuildType={(bt) => setPlacingBuilding(bt)}
         onTrainUnit={(bId, ut) => {
@@ -993,6 +1095,11 @@ export default function App() {
           setSelectedUnitIds(
             selectedUnits.filter((u) => u.type === ut).map((u) => u.id)
           );
+        }}
+        onClearSelection={() => {
+          setSelectedUnitIds([]);
+          setSelectedBuildingId(null);
+          setPlacingBuilding(null);
         }}
         onCenterTownCenter={centerOnTownCenter}
         onMinimapJump={(mx, my) => {

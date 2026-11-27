@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a2c1e"/>
+      <stop offset="100%" stop-color="#17110b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6d57a"/>
+      <stop offset="50%" stop-color="#c89b3c"/>
+      <stop offset="100%" stop-color="#8b6218"/>
+    </linearGradient>
+    <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
+  <rect x="12" y="12" width="232" height="232" rx="38" fill="none" stroke="url(#gold)" stroke-width="8"/>
+  <!-- Medieval Shield -->
+  <path d="M128 34 L204 62 V128 C204 176 168 208 128 224 C88 208 52 176 52 128 V62 Z" fill="url(#royal)" stroke="url(#gold)" stroke-width="8"/>
+  <!-- Castle Battlements inside Shield -->
+  <path d="M84 96 H100 V112 H116 V96 H140 V112 H156 V96 H172 V176 H84 Z" fill="#e7dec8" stroke="#4a3b28" stroke-width="4"/>
+  <path d="M114 176 V142 C114 132 142 132 142 142 V176 Z" fill="#2a1f16"/>
+  <!-- Crown Crest -->
+  <path d="M96 78 L108 58 L128 74 L148 58 L160 78 Z" fill="url(#gold)" stroke="#4a3b28" stroke-width="3"/>
+</svg>

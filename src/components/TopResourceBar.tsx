@@ -13,6 +13,7 @@ interface TopResourceBarProps {
   onOpenTechTree: () => void;
   onQuickSave: () => void;
   onTogglePause: () => void;
+  onOpenHowTo: () => void;
   onOpenSettings: () => void;
 }
 
@@ -25,6 +26,7 @@ export function TopResourceBar({
   onOpenTechTree,
   onQuickSave,
   onTogglePause,
+  onOpenHowTo,
   onOpenSettings,
 }: TopResourceBarProps) {
   const { resources, popUsed, popCap, age } = player;
@@ -130,6 +132,20 @@ export function TopResourceBar({
           }}
         >
           <GameIcon name={paused ? 'play' : 'pause'} size={15} />
+        </button>
+
+        <button
+          id="btn-howto-ingame"
+          type="button"
+          className="aoe-btn top-bar-icon-btn"
+          aria-label="How to Play"
+          title="How to Play"
+          onClick={() => {
+            soundEngine.playUiClick();
+            onOpenHowTo();
+          }}
+        >
+          <GameIcon name="help" size={16} />
         </button>
 
         <button

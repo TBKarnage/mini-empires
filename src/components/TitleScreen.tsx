@@ -15,6 +15,7 @@ interface TitleScreenProps {
     fastStart: boolean;
   }) => void;
   onResumeSavedGame: () => void;
+  onOpenHowTo: () => void;
   onOpenSettings: () => void;
 }
 
@@ -73,6 +74,7 @@ export function TitleScreen({
   matchHistory,
   onStartNewGame,
   onResumeSavedGame,
+  onOpenHowTo,
   onOpenSettings,
 }: TitleScreenProps) {
   const [difficulty, setDifficulty] = useState<DifficultyId>('easy');
@@ -97,6 +99,19 @@ export function TitleScreen({
           </button>
         </div>
         <div className="top-bar-right">
+          <button
+            id="btn-howto-title"
+            type="button"
+            className="aoe-btn"
+            aria-label="How to Play"
+            onClick={() => {
+              soundEngine.playUiClick();
+              onOpenHowTo();
+            }}
+          >
+            <GameIcon name="help" size={15} />
+            <span>How to Play</span>
+          </button>
           <button
             id="btn-settings-title"
             type="button"

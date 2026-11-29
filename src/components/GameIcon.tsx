@@ -43,6 +43,7 @@ export type GameIconName =
   | 'bolt'
   | 'tree'
   | 'mountain'
+  | 'help'
   | BuildingType
   | UnitType
   | TechId;
@@ -229,6 +230,20 @@ function renderPaths(name: GameIconName) {
     case 'star_empty':
       return (
         <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z" fill="rgba(250,204,21,0.16)" stroke="#78502b" strokeWidth="1.3" strokeLinejoin="round" />
+      );
+    case 'help':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill="#3b2d1f" stroke="#e2b857" strokeWidth="1.7" />
+          <path
+            d="M9.6 9.3a2.6 2.6 0 0 1 5 .8c0 1.7-2.6 2.1-2.6 3.7"
+            fill="none"
+            stroke="#f3d689"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="17.2" r="1.2" fill="#f3d689" />
+        </>
       );
 
     /* ===== COMMANDS & STANCES ===== */

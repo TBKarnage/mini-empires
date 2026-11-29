@@ -10,6 +10,7 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { BottomHud } from './components/BottomHud';
 import { GameIcon } from './components/GameIcon';
+import { HowToPlayModal } from './components/HowToPlayModal';
 import { SettingsModal } from './components/SettingsModal';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -78,6 +79,7 @@ export default function App() {
 
   const [showSettings, setShowSettings] = useState(false);
   const [showTechTree, setShowTechTree] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
   const [paused, setPaused] = useState(false);
   const [saveFlash, setSaveFlash] = useState(false);
 
@@ -256,6 +258,7 @@ export default function App() {
       if (key === 'escape') {
         if (placingBuilding) setPlacingBuilding(null);
         else if (attackMoveArmed) setAttackMoveArmed(false);
+        else if (showHowTo) setShowHowTo(false);
         else if (showTechTree) setShowTechTree(false);
         else if (showSettings) setShowSettings(false);
       } else if (key === 'h') {
@@ -292,6 +295,7 @@ export default function App() {
     screen,
     placingBuilding,
     attackMoveArmed,
+    showHowTo,
     showTechTree,
     showSettings,
     selectedUnitIds,
@@ -338,7 +342,7 @@ export default function App() {
         }
 
         // Step simulation when not paused
-        const isModalBlocking = showSettings || showTechTree;
+        const isModalBlocking = showSettings || showTechTree || showHowTo;
         if (!paused && !isModalBlocking) {
           const events: SimSoundEvent[] = [];
           stepSimulation(state, rawDt, settings.sandboxRevealFog, events);
@@ -422,6 +426,7 @@ export default function App() {
   }, [
     screen,
     paused,
+    showHowTo,
     showSettings,
     showTechTree,
     selectedUnitIds,
@@ -822,8 +827,10 @@ export default function App() {
           matchHistory={matchHistory}
           onStartNewGame={startNewGame}
           onResumeSavedGame={resumeSavedGame}
+          onOpenHowTo={() => setShowHowTo(true)}
           onOpenSettings={() => setShowSettings(true)}
         />
+        {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
         {showSettings && (
           <SettingsModal
             settings={settings}
@@ -879,6 +886,7 @@ export default function App() {
         onOpenTechTree={() => setShowTechTree(true)}
         onQuickSave={handleQuickSave}
         onTogglePause={() => setPaused((p) => !p)}
+        onOpenHowTo={() => setShowHowTo(true)}
         onOpenSettings={() => setShowSettings(true)}
       />
 
@@ -1111,6 +1119,8 @@ export default function App() {
           }
         }}
       />
+
+      {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
 
       {showTechTree && (
         <TechTreeModal player={p1} onClose={() => setShowTechTree(false)} />
